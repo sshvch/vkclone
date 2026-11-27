@@ -1,0 +1,135 @@
+name: vkclone
+
+x-backend-env: &backend-env
+  ASPNETCORE_ENVIRONMENT: Development
+  Jwt__Key: ${JWT_KEY:-dev-only-key-change-in-production-32}
+  Jwt__Issuer: MyAuthService
+  Jwt__Audience: MyVkClone
+  Cors__AllowedOrigins__0: http://localhost:8080
+  Cors__AllowedOrigins__1: http://localhost:5173
+
+x-healthcheck: &healthcheck
+  interval: 15s
+  timeout: 5s
+  retries: 10
+  start_period: 25s
+
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: vk_mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth:
+    build:
+      context: .
+      dockerfile: backend/auth/Dockerfile
+    container_name: vk_auth
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      MongoDB__ConnectionString: mongodb://mongodb:27017
+      MongoDB__DatabaseName: auth_db
+    ports:
+      - "5143:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+
+  user:
+    build:
+      context: .
+      dockerfile: backend/user/Dockerfile
+    container_name: vk_user
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      MongoDB__ConnectionString: mongodb://mongodb:27017
+      MongoDB__DatabaseName: user_db
+    ports:
+      - "5260:8080"
+    volumes:
+      - user_avatars:/app/wwwroot
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+
+  content:
+    build:
+      context: .
+      dockerfile: backend/content/Dockerfile
+    container_name: vk_content
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      MongoDB__ConnectionString: mongodb://mongodb:27017
+      MongoDB__DatabaseName: content_db
+    ports:
+      - "5119:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+
+  chat:
+    build:
+      context: .
+      dockerfile: backend/chat/Dockerfile
+    container_name: vk_chat
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      MongoDB__ConnectionString: mongodb://mongodb:27017
+      MongoDB__DatabaseName: chat_db
+    ports:
+      - "5281:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:5143/api
+        VITE_USERS_API_URL: http://localhost:5260/api
+        VITE_CHAT_API_URL: http://localhost:5281/api
+        VITE_CHAT_HUB_URL: http://localhost:5281/hubs/chat
+        VITE_CONTENT_API_URL: http://localhost:5119/api
+    container_name: vk_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      auth:
+        condition: service_healthy
+      user:
+        condition: service_healthy
+      content:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  user_avatars:

@@ -18,6 +18,7 @@ backend/user/wwwroot/avatars/*
 
 # IDE
 .idea/
+.vscode/
 
 # macOS
 .DS_Store
