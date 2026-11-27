@@ -27,18 +27,38 @@ function addAuthHeader(config) {
   return config;
 }
 
+export const UNAUTHORIZED_EVENT = 'vkclone:unauthorized';
+
+function addInterceptors(instance) {
+  instance.interceptors.request.use(addAuthHeader);
+  instance.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      const url = error.config?.url ?? '';
+
+      // Неверный пароль при входе — это не истёкшая сессия.
+      if (error.response?.status === 401 && !url.includes('/auth/login')) {
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+      }
+
+      return Promise.reject(error);
+    },
+  );
+}
+
 export const api = axios.create({ baseURL: API_URL });
-api.interceptors.request.use(addAuthHeader);
+addInterceptors(api);
 
 export const usersApi = axios.create({ baseURL: USERS_API_URL });
-usersApi.interceptors.request.use(addAuthHeader);
+addInterceptors(usersApi);
 
 export const chatApi = axios.create({ baseURL: CHAT_API_URL });
-chatApi.interceptors.request.use(addAuthHeader);
+addInterceptors(chatApi);
 
 export const contentApi = axios.create({ baseURL: CONTENT_API_URL });
-contentApi.interceptors.request.use(addAuthHeader);
+addInterceptors(contentApi);
 
 export function getErrorMessage(error, fallback = 'Что-то пошло не так') {
-  return error?.response?.data?.message || error?.message || fallback;
+  const data = error?.response?.data;
+  return data?.detail || data?.message || error?.message || fallback;
 }

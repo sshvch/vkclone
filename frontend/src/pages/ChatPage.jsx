@@ -105,7 +105,20 @@ function ChatPage({ currentUser, onUnauthorized }) {
     });
 
     connection.onreconnecting(() => setConnectionState('connecting'));
-    connection.onreconnected(() => setConnectionState('connected'));
+    connection.onreconnected(async () => {
+      setConnectionState('connected');
+
+      // Пока связи не было, сообщения могли не дойти — перечитываем историю.
+      const currentPeer = peerRef.current;
+      if (!currentPeer) return;
+
+      try {
+        const { data } = await chatApi.get(`/messages/${currentPeer.id}`);
+        setMessages(data);
+      } catch {
+        // Следующая попытка будет при следующем переподключении.
+      }
+    });
     connection.onclose(() => setConnectionState('disconnected'));
 
     connectionRef.current = connection;

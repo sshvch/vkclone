@@ -6,7 +6,7 @@ import FriendsPage from './pages/FriendsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ChatPage from './pages/ChatPage';
 import Layout from './components/Layout';
-import { api, getErrorMessage, tokenStorage, usersApi } from './api/client';
+import { getErrorMessage, tokenStorage, UNAUTHORIZED_EVENT, usersApi } from './api/client';
 import './App.css';
 
 function App() {
@@ -26,16 +26,14 @@ function App() {
     setUnreadCount(0);
   }, []);
 
-  const fetchProfile = useCallback(async () => {
-    try {
-      const { data } = await usersApi.get('/users/profile');
-      return data;
-    } catch (err) {
-      if (err.response?.status !== 404) throw err;
+  useEffect(() => {
+    window.addEventListener(UNAUTHORIZED_EVENT, handleLogout);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleLogout);
+  }, [handleLogout]);
 
-      const { data } = await api.get('/auth/me');
-      return data;
-    }
+  const fetchProfile = useCallback(async () => {
+    const { data } = await usersApi.get('/users/profile');
+    return data;
   }, []);
 
   const loadProfile = useCallback(async () => {

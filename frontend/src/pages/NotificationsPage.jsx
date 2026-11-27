@@ -40,8 +40,10 @@ function NotificationsPage({ onChanged, onUnauthorized }) {
         setItems((prev) => prev.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
       } else {
         setItems((prev) => prev.filter((item) => item.id !== id));
-        onChanged?.();
       }
+
+      // Обновляем счётчик непрочитанных и в сайдбаре.
+      onChanged?.();
     } catch (err) {
       setError(getErrorMessage(err, 'Не удалось обработать заявку'));
     } finally {
