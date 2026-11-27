@@ -1,6 +1,7 @@
 using Content.Models;
-using Content.Settings;
+using Shared.Configuration;
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace Content.Repositories;
@@ -13,6 +14,21 @@ public class PostRepository
     {
         var database = client.GetDatabase(settings.Value.DatabaseName);
         _posts = database.GetCollection<Post>("posts");
+    }
+
+    public static void EnsureIndexes(IMongoDatabase database)
+    {
+        var posts = database.GetCollection<Post>("posts");
+
+        posts.Indexes.CreateOne(new CreateIndexModel<Post>(
+            Builders<Post>.IndexKeys.Descending(p => p.CreatedAt),
+            new CreateIndexOptions { Name = "ix_posts_created_at" }));
+
+        posts.Indexes.CreateOne(new CreateIndexModel<Post>(
+            Builders<Post>.IndexKeys
+                .Ascending(p => p.AuthorId)
+                .Descending(p => p.CreatedAt),
+            new CreateIndexOptions { Name = "ix_posts_author_created_at" }));
     }
 
     public async Task InsertAsync(Post post) =>
@@ -28,37 +44,18 @@ public class PostRepository
     public Task<long> CountAsync() =>
         _posts.CountDocumentsAsync(_ => true);
 
-    public async Task<Post?> FindByIdAsync(string postId) =>
-        await _posts.Find(p => p.Id == postId).FirstOrDefaultAsync();
+    public async Task<Post?> FindByIdAsync(string postId)
+    {
+        if (!ObjectId.TryParse(postId, out _)) return null;
+        return await _posts.Find(p => p.Id == postId).FirstOrDefaultAsync();
+    }
 
-    public async Task DeleteAsync(string postId) =>
+    public async Task DeleteAsync(string postId)
+    {
+        if (!ObjectId.TryParse(postId, out _)) return;
         await _posts.DeleteOneAsync(p => p.Id == postId);
-
-    public async Task<Post?> LikeAsync(string postId, string userId)
-    {
-        var post = await FindByIdAsync(postId);
-        if (post is null) return null;
-
-        if (post.Likes.Contains(userId)) return post;
-
-        post.Likes.Add(userId);
-        post.LikesCount = post.Likes.Count;
-
-        await _posts.ReplaceOneAsync(p => p.Id == postId, post);
-        return post;
     }
 
-    public async Task<Post?> UnlikeAsync(string postId, string userId)
-    {
-        var post = await FindByIdAsync(postId);
-        if (post is null) return null;
-
-        if (!post.Likes.Contains(userId)) return post;
-
-        post.Likes.Remove(userId);
-        post.LikesCount = post.Likes.Count;
-
-        await _posts.ReplaceOneAsync(p => p.Id == postId, post);
-        return post;
-    }
+    public Task ReplaceAsync(Post post) =>
+        _posts.ReplaceOneAsync(p => p.Id == post.Id, post);
 }

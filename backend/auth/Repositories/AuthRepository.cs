@@ -1,7 +1,7 @@
-using auth.DTOs.Auth;
 using auth.Models;
-using Auth.Settings;
+using Shared.Configuration;
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace auth.Repositories;
@@ -16,39 +16,28 @@ public class AuthRepository
         _users = database.GetCollection<User>("users");
     }
 
-    public async Task<DtoUserResponse?> FindUserById(string userId)
+    public static void EnsureIndexes(IMongoDatabase database)
     {
-        var user = await _users.Find(u => u.Id == userId).FirstOrDefaultAsync();
-        return user is null ? null : new DtoUserResponse(user);
+        var users = database.GetCollection<User>("users");
+
+        users.Indexes.CreateOne(new CreateIndexModel<User>(
+            Builders<User>.IndexKeys.Ascending(u => u.Email),
+            new CreateIndexOptions { Name = "ix_users_email" }));
     }
 
-    public async Task<DtoUserResponse?> CreateUserAsync(DtoCreateUser newUser)
+    public async Task<User?> FindByIdAsync(string userId)
     {
-        var isExists = await _users.Find(u => u.Email == newUser.email).AnyAsync();
-        if (isExists)
-            throw new Exception("Пользователь с таким email уже существует!");
+        if (!ObjectId.TryParse(userId, out _)) return null;
 
-        User user = new User
-        {
-            FirstName = newUser.firstName,
-            LastName = newUser.lastName,
-            PasswordHash = newUser.password,
-            Email = newUser.email,
-        };
-
-        await _users.InsertOneAsync(user);
-        return new DtoUserResponse(user);
+        return await _users.Find(u => u.Id == userId).FirstOrDefaultAsync();
     }
 
-    public async Task<DtoUserResponse> CheckUserAsync(string email, string password)
-    {
-        var user = await _users
-            .Find(u => u.PasswordHash == password && u.Email == email)
-            .FirstOrDefaultAsync();
+    public async Task<User?> FindByEmailAsync(string email) =>
+        await _users.Find(u => u.Email == email).FirstOrDefaultAsync();
 
-        if (user is null)
-            throw new Exception("Такого пользователя не существует");
+    public Task InsertAsync(User user) =>
+        _users.InsertOneAsync(user);
 
-        return new DtoUserResponse(user);
-    }
+    public Task UpdateAsync(User user) =>
+        _users.ReplaceOneAsync(u => u.Id == user.Id, user);
 }

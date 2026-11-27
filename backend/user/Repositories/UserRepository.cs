@@ -3,7 +3,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
 using user.Models;
-using user.Settings;
+using Shared.Configuration;
 namespace user.Repositories;
 
 public class UserRepository
@@ -16,8 +16,21 @@ public class UserRepository
         var database = client.GetDatabase(settings.Value.DatabaseName);
         _users = database.GetCollection<User>("users");
     }
+    public static void EnsureIndexes(IMongoDatabase database)
+    {
+        var users = database.GetCollection<User>("users");
+
+        users.Indexes.CreateOne(new CreateIndexModel<User>(
+            Builders<User>.IndexKeys
+                .Ascending(u => u.FirstName)
+                .Ascending(u => u.LastName),
+            new CreateIndexOptions { Name = "ix_users_name" }));
+    }
+
     public async Task<User?> FindUserById(string userId)
     {
+        if (!ObjectId.TryParse(userId, out _)) return null;
+
         var user = await _users.Find(u => u.Id == userId).FirstOrDefaultAsync();
         if (user is null) { return null; }
         return user;

@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Security;
 using user.DTOs;
 using user.Services;
 
@@ -18,28 +18,11 @@ public class UserController : ControllerBase
         _userService = userService;
     }
 
-    private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-    private Task<DtoUser?> EnsureProfileAsync(string userId) =>
-        _userService.GetOrCreateUserAsync(
-            userId,
-            User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
-            User.FindFirstValue(ClaimTypes.GivenName) ?? string.Empty,
-            User.FindFirstValue(ClaimTypes.Surname) ?? string.Empty);
-
     // Мой профиль
     [HttpGet("profile")]
     public async Task<IActionResult> GetProfile()
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var user = await EnsureProfileAsync(userId);
-
-        if (user is null)
-            return NotFound(new { message = "Пользователь не найден" });
-
+        var user = await _userService.GetProfileAsync(User.GetUserId());
         return Ok(user);
     }
 
@@ -47,64 +30,23 @@ public class UserController : ControllerBase
     [HttpPut("profile")]
     public async Task<IActionResult> UpdateProfile([FromBody] DtoUpdateProfile request)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        await EnsureProfileAsync(userId);
-
-        try
-        {
-            var user = await _userService.UpdateProfileAsync(userId, request);
-            if (user is null)
-                return NotFound(new { message = "Пользователь не найден" });
-
-            return Ok(user);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var user = await _userService.UpdateProfileAsync(User.GetUserId(), request);
+        return Ok(user);
     }
 
     // Загрузить аватар
     [HttpPost("profile/avatar")]
     public async Task<IActionResult> UploadAvatar(IFormFile file)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        await EnsureProfileAsync(userId);
-
-        try
-        {
-            var user = await _userService.UpdateAvatarAsync(userId, file);
-            if (user is null)
-                return NotFound(new { message = "Пользователь не найден" });
-
-            return Ok(user);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var user = await _userService.UpdateAvatarAsync(User.GetUserId(), file);
+        return Ok(user);
     }
 
     // Удалить аватар
     [HttpDelete("profile/avatar")]
     public async Task<IActionResult> DeleteAvatar()
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        await EnsureProfileAsync(userId);
-
-        var user = await _userService.DeleteAvatarAsync(userId);
-        if (user is null)
-            return NotFound(new { message = "Пользователь не найден" });
-
+        var user = await _userService.DeleteAvatarAsync(User.GetUserId());
         return Ok(user);
     }
 
@@ -115,27 +57,37 @@ public class UserController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
 
-        var (items, total) = await _userService.GetUsersAsync(userId, page, pageSize, search);
+        var (items, total) = await _userService.GetUsersAsync(
+            User.GetUserId(), page, pageSize, search);
 
         return Ok(new { items, total, page, pageSize });
+    }
+
+    // Пакетная загрузка авторов: /api/users/batch?ids=id1,id2
+    [HttpGet("batch")]
+    public async Task<IActionResult> GetByIds([FromQuery] string? ids)
+    {
+        var parsed = (ids ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct()
+            .Take(100)
+            .ToList();
+
+        if (parsed.Count == 0)
+            return Ok(Array.Empty<DtoUserListItem>());
+
+        var users = await _userService.GetByIdsAsync(User.GetUserId(), parsed);
+        return Ok(users);
     }
 
     // Мои друзья
     [HttpGet("me/friends")]
     public async Task<IActionResult> GetFriends()
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var friends = await _userService.GetFriendsAsync(userId);
+        var friends = await _userService.GetFriendsAsync(User.GetUserId());
         return Ok(friends);
     }
 
@@ -143,14 +95,7 @@ public class UserController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetUser(string id)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var user = await _userService.GetPublicUserAsync(userId, id);
-        if (user is null)
-            return NotFound(new { message = "Пользователь не найден" });
-
+        var user = await _userService.GetPublicUserAsync(User.GetUserId(), id);
         return Ok(user);
     }
 
@@ -158,11 +103,7 @@ public class UserController : ControllerBase
     [HttpDelete("me/friends/{id}")]
     public async Task<IActionResult> RemoveFriend(string id)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        await _userService.RemoveFriendAsync(userId, id);
+        await _userService.RemoveFriendAsync(User.GetUserId(), id);
         return NoContent();
     }
 }

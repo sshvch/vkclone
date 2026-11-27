@@ -1,3 +1,4 @@
+using Shared.Errors;
 using user.DTOs;
 using user.Models;
 using user.Repositories;
@@ -20,21 +21,21 @@ public class FriendRequestService
     public async Task<DtoFriendRequest> SendAsync(string fromUserId, string toUserId)
     {
         if (fromUserId == toUserId)
-            throw new InvalidOperationException("Нельзя отправить заявку самому себе");
+            throw new ValidationException("Нельзя отправить заявку самому себе");
 
         var me = await _users.FindUserById(fromUserId)
-            ?? throw new InvalidOperationException("Ваш профиль не найден");
+            ?? throw new NotFoundException("Ваш профиль не найден");
 
         if (await _users.FindUserById(toUserId) is null)
-            throw new InvalidOperationException("Пользователь не найден");
+            throw new NotFoundException("Пользователь не найден");
 
         var existing = await _friendships.FindBetweenAsync(fromUserId, toUserId);
 
         if (existing?.Status == FriendshipStatus.Accepted)
-            throw new InvalidOperationException("Пользователь уже у вас в друзьях");
+            throw new ConflictException("Пользователь уже у вас в друзьях");
 
         if (existing?.Status == FriendshipStatus.Pending)
-            throw new InvalidOperationException("Заявка уже отправлена или ожидает ответа");
+            throw new ConflictException("Заявка уже отправлена или ожидает ответа");
 
         Friendship request;
 
@@ -51,7 +52,7 @@ public class FriendRequestService
         }
         else
         {
-            var (userA, userB) = FriendshipRepository.OrderPair(fromUserId, toUserId);
+            var (userA, userB) = Friendship.OrderPair(fromUserId, toUserId);
 
             request = new Friendship
             {
@@ -109,22 +110,26 @@ public class FriendRequestService
     public async Task MarkReadAsync(string userId, string requestId)
     {
         var request = await GetOwnPendingAsync(userId, requestId);
-        await _friendships.MarkReadAsync(request.Id);
+
+        request.IsRead = true;
+        request.UpdatedAt = DateTime.UtcNow;
+
+        await _friendships.UpdateAsync(request);
     }
 
     private async Task<Friendship> GetOwnPendingAsync(string userId, string requestId)
     {
         var request = await _friendships.FindByIdAsync(requestId)
-            ?? throw new InvalidOperationException("Заявка не найдена");
+            ?? throw new NotFoundException("Заявка не найдена");
 
         if (request.UserA != userId && request.UserB != userId)
-            throw new InvalidOperationException("Это не ваша заявка");
+            throw new ForbiddenException("Это не ваша заявка");
 
         if (request.RequestedBy == userId)
-            throw new InvalidOperationException("Нельзя принять или отклонить свою заявку");
+            throw new ValidationException("Нельзя принять или отклонить свою заявку");
 
         if (request.Status != FriendshipStatus.Pending)
-            throw new InvalidOperationException("Заявка уже обработана");
+            throw new ConflictException("Заявка уже обработана");
 
         return request;
     }

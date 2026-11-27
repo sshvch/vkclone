@@ -1,7 +1,7 @@
-using System.Security.Claims;
 using Content.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Security;
 
 namespace Content.Controllers;
 
@@ -17,25 +17,13 @@ public class PostController : ControllerBase
         _postService = postService;
     }
 
-    private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
-
     // Создать пост
     [HttpPost]
     public async Task<IActionResult> CreatePost([FromBody] CreatePostRequest request)
     {
-        var authorId = CurrentUserId;
-        if (string.IsNullOrEmpty(authorId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        try
-        {
-            var post = await _postService.CreatePostAsync(authorId, request.Text, request.ImageUrl);
-            return Ok(post);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var post = await _postService.CreatePostAsync(
+            User.GetUserId(), request.Text, request.ImageUrl);
+        return Ok(post);
     }
 
     // Лента постов
@@ -55,18 +43,7 @@ public class PostController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeletePost(string id)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var post = await _postService.FindByIdAsync(id);
-        if (post is null)
-            return NotFound(new { message = "Пост не найден" });
-
-        if (post.AuthorId != userId)
-            return StatusCode(403, new { message = "Это не ваш пост" });
-
-        await _postService.DeleteAsync(id);
+        await _postService.DeletePostAsync(id, User.GetUserId());
         return NoContent();
     }
 
@@ -74,14 +51,7 @@ public class PostController : ControllerBase
     [HttpPost("{id}/like")]
     public async Task<IActionResult> Like(string id)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var post = await _postService.LikeAsync(id, userId);
-        if (post is null)
-            return NotFound(new { message = "Пост не найден" });
-
+        var post = await _postService.LikeAsync(id, User.GetUserId());
         return Ok(post);
     }
 
@@ -89,14 +59,7 @@ public class PostController : ControllerBase
     [HttpDelete("{id}/like")]
     public async Task<IActionResult> Unlike(string id)
     {
-        var userId = CurrentUserId;
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var post = await _postService.UnlikeAsync(id, userId);
-        if (post is null)
-            return NotFound(new { message = "Пост не найден" });
-
+        var post = await _postService.UnlikeAsync(id, User.GetUserId());
         return Ok(post);
     }
 }

@@ -1,5 +1,6 @@
 using Content.Models;
 using Content.Repositories;
+using Shared.Errors;
 
 namespace Content.Services;
 
@@ -19,10 +20,10 @@ public class PostService
     public async Task<Post> CreatePostAsync(string authorId, string text, string? imageUrl)
     {
         if (string.IsNullOrWhiteSpace(text))
-            throw new InvalidOperationException("Текст поста пустой");
+            throw new ValidationException("Текст поста пустой");
 
         if (text.Length > MaxTextLength)
-            throw new InvalidOperationException($"Пост длиннее {MaxTextLength} символов");
+            throw new ValidationException($"Пост длиннее {MaxTextLength} символов");
 
         var post = new Post
         {
@@ -42,18 +43,44 @@ public class PostService
         return (posts, total);
     }
 
-    public Task<Post?> FindByIdAsync(string postId)
-        => _postRepository.FindByIdAsync(postId);
-
-    public async Task DeleteAsync(string postId)
+    public async Task DeletePostAsync(string postId, string userId)
     {
+        var post = await _postRepository.FindByIdAsync(postId)
+            ?? throw new NotFoundException("Пост не найден");
+
+        if (post.AuthorId != userId)
+            throw new ForbiddenException("Это не ваш пост");
+
         await _postRepository.DeleteAsync(postId);
         await _commentRepository.DeleteByPostIdAsync(postId);
     }
 
-    public Task<Post?> LikeAsync(string postId, string userId)
-        => _postRepository.LikeAsync(postId, userId);
+    public async Task<Post> LikeAsync(string postId, string userId)
+    {
+        var post = await _postRepository.FindByIdAsync(postId)
+            ?? throw new NotFoundException("Пост не найден");
 
-    public Task<Post?> UnlikeAsync(string postId, string userId)
-        => _postRepository.UnlikeAsync(postId, userId);
+        if (!post.Likes.Contains(userId))
+        {
+            post.Likes.Add(userId);
+            post.LikesCount = post.Likes.Count;
+            await _postRepository.ReplaceAsync(post);
+        }
+
+        return post;
+    }
+
+    public async Task<Post> UnlikeAsync(string postId, string userId)
+    {
+        var post = await _postRepository.FindByIdAsync(postId)
+            ?? throw new NotFoundException("Пост не найден");
+
+        if (post.Likes.Remove(userId))
+        {
+            post.LikesCount = post.Likes.Count;
+            await _postRepository.ReplaceAsync(post);
+        }
+
+        return post;
+    }
 }

@@ -1,55 +1,39 @@
-using Auth.Settings;
+using auth.Models;
 using auth.Repositories;
 using auth.Services;
 using Auth;
-using MongoDB.Driver;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
-
- 
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Shared.Configuration;
+using Shared.Errors;
+using Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var mongoDbSettings = builder.Configuration.GetSection("MongoDB").Get<MongoDbSettings>();
-builder.Services.Configure<MongoDbSettings>(builder.Configuration.GetSection("MongoDB"));
-builder.Services.AddSingleton<IMongoClient>(sp => new MongoClient(mongoDbSettings.ConnectionString));
+builder.Host.UseAppSerilog();
+
+builder.Services.AddMongoDatabase(builder.Configuration);
+builder.Services.AddJwtAuthentication();
+builder.Services.AddAppCors(builder.Configuration);
+builder.Services.AddSwaggerWithAuth();
+builder.Services.AddAppHealthChecks();
 
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ServiceToken>();
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
-    });
-builder.Services.AddCors(options =>
-{
-options.AddPolicy("AllowReact", policy =>
-{
-    policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173")
-          .AllowAnyHeader()
-          .AllowAnyMethod();
-});
-});
-builder.Services.AddAuthorization();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddAppExceptionHandling();
 
 var app = builder.Build();
+
+app.UseAppExceptionHandling();
+app.UseAppRequestLogging();
+
+var mongoClient = app.Services.GetRequiredService<MongoDB.Driver.IMongoClient>();
+var mongoSettings = app.Services.GetRequiredService<IOptions<MongoDbSettings>>().Value;
+AuthRepository.EnsureIndexes(mongoClient.GetDatabase(mongoSettings.DatabaseName));
 
 if (app.Environment.IsDevelopment())
 {
@@ -57,12 +41,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
-app.UseCors("AllowReact");
-
+app.UseCors(ServiceCollectionExtensions.CorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
+
+public partial class Program;

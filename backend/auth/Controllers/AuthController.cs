@@ -1,8 +1,8 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using auth.DTOs.Auth;
 using auth.Services;
+using Shared.Security;
 
 namespace auth.Controllers;
 
@@ -22,12 +22,7 @@ public class AuthControllers : ControllerBase
     [HttpGet("me")]
     public async Task<IActionResult> GetMe()
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if(string.IsNullOrEmpty(userId)) {return Unauthorized(new {message = "userId = Null"});}
-
-        var user = await _authService.GetUserById(userId);
-
-        if (user is null ){return BadRequest(new {message = "Пользователь не найден"});}
+        var user = await _authService.GetUserByIdAsync(User.GetUserId());
         return Ok(user);
     }
 
@@ -35,31 +30,15 @@ public class AuthControllers : ControllerBase
     [HttpPost("regist")]
     public async Task<IActionResult> CreateUser([FromBody] DtoCreateUser request)
     {
-        try
-        {
-            var result = await _authService.CreateUserAsync(request);
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-
+        var result = await _authService.CreateUserAsync(request);
+        return Ok(result);
     }
 
     // Вход
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] DtoLoginUser request)
     {
-        try
-        {
-            var token = await _authService.CreateToken(request.email, request.password);
-            return Ok(new { token = token });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var token = await _authService.CreateTokenAsync(request.email, request.password);
+        return Ok(new { token });
     }
-
 }

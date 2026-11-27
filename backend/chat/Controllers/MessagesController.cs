@@ -1,7 +1,7 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Chat.Services;
+using Shared.Security;
 
 namespace Chat.Controllers;
 
@@ -21,13 +21,9 @@ public class MessagesController : ControllerBase
     [HttpGet("{peerId}")]
     public async Task<IActionResult> GetHistory(string peerId, [FromQuery] int limit = 100)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized(new { message = "Id = Null" });
-
         limit = Math.Clamp(limit, 1, 200);
 
-        var messages = await _chat.GetHistoryAsync(userId, peerId, limit);
+        var messages = await _chat.GetHistoryAsync(User.GetUserId(), peerId, limit);
         return Ok(messages);
     }
 }

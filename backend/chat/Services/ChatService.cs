@@ -1,6 +1,7 @@
 using Chat.DTOs;
 using Chat.Models;
 using Chat.Repositories;
+using Shared.Errors;
 
 namespace Chat.Services;
 
@@ -18,13 +19,13 @@ public class ChatService
     public async Task<DtoMessage> SendAsync(string fromUserId, string toUserId, string text)
     {
         if (string.IsNullOrWhiteSpace(text))
-            throw new InvalidOperationException("Сообщение пустое");
+            throw new ValidationException("Сообщение пустое");
 
         if (text.Length > MaxMessageLength)
-            throw new InvalidOperationException($"Сообщение длиннее {MaxMessageLength} символов");
+            throw new ValidationException($"Сообщение длиннее {MaxMessageLength} символов");
 
         if (fromUserId == toUserId)
-            throw new InvalidOperationException("Нельзя писать самому себе");
+            throw new ValidationException("Нельзя писать самому себе");
 
         var message = new ChatMessage
         {

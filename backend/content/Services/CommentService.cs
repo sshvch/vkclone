@@ -1,5 +1,6 @@
 using Content.Models;
 using Content.Repositories;
+using Shared.Errors;
 
 namespace Content.Services;
 
@@ -17,13 +18,13 @@ public class CommentService
     public async Task<Comment> AddCommentAsync(string postId, string authorId, string text)
     {
         if (string.IsNullOrWhiteSpace(postId))
-            throw new InvalidOperationException("Не указан пост");
+            throw new ValidationException("Не указан пост");
 
         if (string.IsNullOrWhiteSpace(text))
-            throw new InvalidOperationException("Текст комментария пустой");
+            throw new ValidationException("Текст комментария пустой");
 
         if (text.Length > MaxTextLength)
-            throw new InvalidOperationException($"Комментарий длиннее {MaxTextLength} символов");
+            throw new ValidationException($"Комментарий длиннее {MaxTextLength} символов");
 
         var comment = new Comment
         {
@@ -41,9 +42,14 @@ public class CommentService
         return await _commentRepository.GetByPostIdAsync(postId);
     }
 
-    public Task<Comment?> FindByIdAsync(string commentId)
-        => _commentRepository.FindByIdAsync(commentId);
+    public async Task DeleteCommentAsync(string commentId, string userId)
+    {
+        var comment = await _commentRepository.FindByIdAsync(commentId)
+            ?? throw new NotFoundException("Комментарий не найден");
 
-    public Task DeleteAsync(string commentId)
-        => _commentRepository.DeleteAsync(commentId);
+        if (comment.AuthorId != userId)
+            throw new ForbiddenException("Это не ваш комментарий");
+
+        await _commentRepository.DeleteAsync(commentId);
+    }
 }

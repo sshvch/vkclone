@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Chat.Services;
+using Shared.Errors;
 
 namespace Chat.Hubs;
 
@@ -28,7 +29,7 @@ public class ChatHub : Hub
             await Clients.User(toUserId).SendAsync("ReceiveMessage", message);
             await Clients.Caller.SendAsync("ReceiveMessage", message);
         }
-        catch (InvalidOperationException ex)
+        catch (AppException ex)
         {
             throw new HubException(ex.Message);
         }

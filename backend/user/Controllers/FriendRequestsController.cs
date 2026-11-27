@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Security;
 using user.Services;
 
 namespace user.Controllers;
@@ -17,36 +17,19 @@ public class FriendRequestsController : ControllerBase
         _friendRequests = friendRequests;
     }
 
-    private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
-
     // Отправить заявку
     [HttpPost("{userId}")]
     public async Task<IActionResult> Send(string userId)
     {
-        var currentUserId = CurrentUserId;
-        if (string.IsNullOrEmpty(currentUserId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        try
-        {
-            var request = await _friendRequests.SendAsync(currentUserId, userId);
-            return Ok(request);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var request = await _friendRequests.SendAsync(User.GetUserId(), userId);
+        return Ok(request);
     }
 
     // Входящие заявки
     [HttpGet]
     public async Task<IActionResult> GetIncoming()
     {
-        var currentUserId = CurrentUserId;
-        if (string.IsNullOrEmpty(currentUserId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        var requests = await _friendRequests.GetIncomingAsync(currentUserId);
+        var requests = await _friendRequests.GetIncomingAsync(User.GetUserId());
         return Ok(requests);
     }
 
@@ -66,18 +49,7 @@ public class FriendRequestsController : ControllerBase
         string id,
         Func<string, string, Task> action)
     {
-        var currentUserId = CurrentUserId;
-        if (string.IsNullOrEmpty(currentUserId))
-            return Unauthorized(new { message = "Id = Null" });
-
-        try
-        {
-            await action(currentUserId, id);
-            return NoContent();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        await action(User.GetUserId(), id);
+        return NoContent();
     }
 }

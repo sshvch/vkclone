@@ -1,3 +1,4 @@
+using Shared.Errors;
 using user.DTOs;
 using user.Models;
 using user.Repositories;
@@ -26,30 +27,36 @@ public class UserService
         _env = env;
     }
 
-    public async Task<DtoUser?> GetOrCreateUserAsync(
-        string userId,
-        string email,
-        string firstName,
-        string lastName)
+    public async Task<DtoUser> EnsureProfileAsync(UserProfileClaims claims)
     {
-        var user = await _userRepository.FindUserById(userId);
+        var user = await _userRepository.FindUserById(claims.Id);
 
         if (user is null)
         {
             user = new User
             {
-                Id = userId,
-                Email = email,
-                FirstName = firstName,
-                LastName = lastName,
+                Id = claims.Id,
+                Email = claims.Email,
+                FirstName = claims.FirstName,
+                LastName = claims.LastName,
                 CreatedAt = DateTime.UtcNow
             };
 
             await _userRepository.CreateIfNotExistsAsync(user);
-            user = await _userRepository.FindUserById(userId);
+            user = await _userRepository.FindUserById(claims.Id);
         }
 
-        if (user is null) { return null; }
+        if (user is null)
+            throw new NotFoundException("Пользователь не найден");
+
+        var friendsCount = (int)await _friendships.CountAcceptedAsync(claims.Id);
+        return new DtoUser(user, friendsCount);
+    }
+
+    public async Task<DtoUser> GetProfileAsync(string userId)
+    {
+        var user = await _userRepository.FindUserById(userId)
+            ?? throw new NotFoundException("Пользователь не найден");
 
         var friendsCount = (int)await _friendships.CountAcceptedAsync(userId);
         return new DtoUser(user, friendsCount);
@@ -80,6 +87,26 @@ public class UserService
         return (items, total);
     }
 
+    public async Task<List<DtoUserListItem>> GetByIdsAsync(
+        string currentUserId,
+        IReadOnlyCollection<string> ids)
+    {
+        var users = await _userRepository.FindByIdsAsync(ids);
+
+        var friendIds = (await _friendships.GetFriendIdsAsync(currentUserId)).ToHashSet();
+        var outgoingIds = (await _friendships.GetOutgoingPendingIdsAsync(currentUserId))
+            .ToHashSet();
+        var counts = await _friendships.CountAcceptedForUsersAsync(users.Select(u => u.Id));
+
+        return users
+            .Select(u => new DtoUserListItem(
+                u,
+                counts.GetValueOrDefault(u.Id),
+                friendIds.Contains(u.Id),
+                outgoingIds.Contains(u.Id)))
+            .ToList();
+    }
+
     public async Task<List<DtoUserListItem>> GetFriendsAsync(string userId)
     {
         var friendIds = await _friendships.GetFriendIdsAsync(userId);
@@ -97,10 +124,10 @@ public class UserService
             .ToList();
     }
 
-    public async Task<DtoPublicUser?> GetPublicUserAsync(string currentUserId, string targetUserId)
+    public async Task<DtoPublicUser> GetPublicUserAsync(string currentUserId, string targetUserId)
     {
-        var target = await _userRepository.FindUserById(targetUserId);
-        if (target is null) return null;
+        var target = await _userRepository.FindUserById(targetUserId)
+            ?? throw new NotFoundException("Пользователь не найден");
 
         var friendship = await _friendships.FindBetweenAsync(currentUserId, targetUserId);
         var isFriend = friendship?.Status == FriendshipStatus.Accepted;
@@ -112,22 +139,22 @@ public class UserService
     public Task RemoveFriendAsync(string userId, string friendId)
         => _friendships.DeleteBetweenAsync(userId, friendId);
 
-    public async Task<DtoUser?> UpdateProfileAsync(string userId, DtoUpdateProfile request)
+    public async Task<DtoUser> UpdateProfileAsync(string userId, DtoUpdateProfile request)
     {
         var firstName = request.FirstName.Trim();
         var lastName = request.LastName.Trim();
 
         if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName))
-            throw new InvalidOperationException("Имя и фамилия обязательны");
+            throw new ValidationException("Имя и фамилия обязательны");
 
         if (firstName.Length > MaxNameLength || lastName.Length > MaxNameLength)
-            throw new InvalidOperationException($"Имя и фамилия не длиннее {MaxNameLength} символов");
+            throw new ValidationException($"Имя и фамилия не длиннее {MaxNameLength} символов");
 
         if (request.Status?.Trim().Length > MaxStatusLength)
-            throw new InvalidOperationException($"Статус не длиннее {MaxStatusLength} символов");
+            throw new ValidationException($"Статус не длиннее {MaxStatusLength} символов");
 
-        var user = await _userRepository.FindUserById(userId);
-        if (user is null) return null;
+        var user = await _userRepository.FindUserById(userId)
+            ?? throw new NotFoundException("Пользователь не найден");
 
         user.FirstName = firstName;
         user.LastName = lastName;
@@ -141,20 +168,20 @@ public class UserService
         return new DtoUser(user, friendsCount);
     }
 
-    public async Task<DtoUser?> UpdateAvatarAsync(string userId, IFormFile file)
+    public async Task<DtoUser> UpdateAvatarAsync(string userId, IFormFile file)
     {
         if (file is null || file.Length == 0)
-            throw new InvalidOperationException("Файл не выбран");
+            throw new ValidationException("Файл не выбран");
 
         if (file.Length > MaxAvatarBytes)
-            throw new InvalidOperationException("Аватар больше 2 МБ");
+            throw new ValidationException("Аватар больше 2 МБ");
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!AvatarExtensions.Contains(extension))
-            throw new InvalidOperationException("Можно загрузить jpg, png, webp или gif");
+            throw new ValidationException("Можно загрузить jpg, png, webp или gif");
 
-        var user = await _userRepository.FindUserById(userId);
-        if (user is null) return null;
+        var user = await _userRepository.FindUserById(userId)
+            ?? throw new NotFoundException("Пользователь не найден");
 
         var folder = AvatarFolder();
         Directory.CreateDirectory(folder);
@@ -174,10 +201,10 @@ public class UserService
         return new DtoUser(user, friendsCount);
     }
 
-    public async Task<DtoUser?> DeleteAvatarAsync(string userId)
+    public async Task<DtoUser> DeleteAvatarAsync(string userId)
     {
-        var user = await _userRepository.FindUserById(userId);
-        if (user is null) return null;
+        var user = await _userRepository.FindUserById(userId)
+            ?? throw new NotFoundException("Пользователь не найден");
 
         var folder = AvatarFolder();
         if (Directory.Exists(folder)) DeleteAvatarFiles(folder, userId);

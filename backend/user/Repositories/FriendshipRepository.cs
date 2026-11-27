@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using user.Models;
-using user.Settings;
+using Shared.Configuration;
 
 namespace user.Repositories;
 
@@ -24,17 +25,15 @@ public class FriendshipRepository
             new CreateIndexOptions { Unique = true, Name = "ux_friendship_pair" }));
     }
 
-    public static (string UserA, string UserB) OrderPair(string firstUserId, string secondUserId)
-        => string.CompareOrdinal(firstUserId, secondUserId) <= 0
-            ? (firstUserId, secondUserId)
-            : (secondUserId, firstUserId);
-
     public async Task<Friendship?> FindByIdAsync(string id)
-        => await _friendships.Find(f => f.Id == id).FirstOrDefaultAsync();
+    {
+        if (!ObjectId.TryParse(id, out _)) return null;
+        return await _friendships.Find(f => f.Id == id).FirstOrDefaultAsync();
+    }
 
     public async Task<Friendship?> FindBetweenAsync(string firstUserId, string secondUserId)
     {
-        var (userA, userB) = OrderPair(firstUserId, secondUserId);
+        var (userA, userB) = Friendship.OrderPair(firstUserId, secondUserId);
         return await _friendships.Find(f => f.UserA == userA && f.UserB == userB)
             .FirstOrDefaultAsync();
     }
@@ -78,16 +77,9 @@ public class FriendshipRepository
 
     public async Task DeleteBetweenAsync(string firstUserId, string secondUserId)
     {
-        var (userA, userB) = OrderPair(firstUserId, secondUserId);
+        var (userA, userB) = Friendship.OrderPair(firstUserId, secondUserId);
         await _friendships.DeleteOneAsync(f => f.UserA == userA && f.UserB == userB);
     }
-
-    public Task MarkReadAsync(string friendshipId)
-        => _friendships.UpdateOneAsync(
-            f => f.Id == friendshipId,
-            Builders<Friendship>.Update
-                .Set(f => f.IsRead, true)
-                .Set(f => f.UpdatedAt, DateTime.UtcNow));
 
     public Task<long> CountAcceptedAsync(string userId)
         => _friendships.CountDocumentsAsync(
