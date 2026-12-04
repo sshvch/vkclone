@@ -183,6 +183,22 @@ public class UserService
     /// </summary>
     public async Task<DtoUser> UpdateAvatarAsync(string userId, IFormFile file)
     {
+        var extension = ValidateAvatar(file);
+
+        var user = await _userRepository.FindUserById(userId)
+            ?? throw new NotFoundException("Пользователь не найден");
+
+        user.AvatarUrl = await SaveAvatarAsync(userId, extension, file);
+        await _userRepository.UpdateAsync(user);
+
+        return await ToDtoUserAsync(user);
+    }
+
+    /// <summary>
+    /// Проверяет файл и возвращает его расширение.
+    /// </summary>
+    private static string ValidateAvatar(IFormFile file)
+    {
         if (file is null || file.Length == 0)
             throw new ValidationException("Файл не выбран");
 
@@ -193,9 +209,17 @@ public class UserService
         if (!AvatarExtensions.Contains(extension))
             throw new ValidationException("Можно загрузить jpg, png, webp или gif");
 
-        var user = await _userRepository.FindUserById(userId)
-            ?? throw new NotFoundException("Пользователь не найден");
+        return extension;
+    }
 
+    /// <summary>
+    /// Сохраняет файл в wwwroot/avatars и возвращает URL для профиля.
+    /// </summary>
+    private async Task<string> SaveAvatarAsync(
+        string userId,
+        string extension,
+        IFormFile file)
+    {
         var folder = AvatarFolder();
         Directory.CreateDirectory(folder);
 
@@ -205,15 +229,10 @@ public class UserService
         // Имя файла фиксировано по id пользователя.
         var fileName = userId + extension;
 
-        using (var stream = File.Create(Path.Combine(folder, fileName)))
-        {
-            await file.CopyToAsync(stream);
-        }
+        await using var stream = File.Create(Path.Combine(folder, fileName));
+        await file.CopyToAsync(stream);
 
-        user.AvatarUrl = "/avatars/" + fileName;
-        await _userRepository.UpdateAsync(user);
-
-        return await ToDtoUserAsync(user);
+        return $"/avatars/{fileName}";
     }
 
     /// <summary>
