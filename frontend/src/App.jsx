@@ -49,16 +49,12 @@ function App() {
     try {
       setUser(await fetchProfile());
     } catch (err) {
-      // Токен недействителен — выходим из аккаунта.
-      if (err.response?.status === 401) {
-        handleLogout();
-      } else {
-        setError(getErrorMessage(err, 'Не удалось загрузить профиль'));
-      }
+      // 401 обрабатывает глобальный перехватчик в api/client.js.
+      setError(getErrorMessage(err, 'Не удалось загрузить профиль'));
     } finally {
       setIsLoading(false);
     }
-  }, [fetchProfile, handleLogout]);
+  }, [fetchProfile]);
 
   // Обновляет профиль без общего индикатора загрузки.
   const refreshProfile = useCallback(async () => {
@@ -66,22 +62,22 @@ function App() {
 
     try {
       setUser(await fetchProfile());
-    } catch (err) {
-      if (err.response?.status === 401) handleLogout();
+    } catch {
+      // 401 обрабатывает глобальный перехватчик в api/client.js.
     } finally {
       setIsRefreshing(false);
     }
-  }, [fetchProfile, handleLogout]);
+  }, [fetchProfile]);
 
   // Пересчитывает число непрочитанных заявок в друзья.
   const refreshUnread = useCallback(async () => {
     try {
       const { data } = await usersApi.get('/users/me/friend-requests');
       setUnreadCount(data.filter((request) => !request.isRead).length);
-    } catch (err) {
-      if (err.response?.status === 401) handleLogout();
+    } catch {
+      // 401 обрабатывает глобальный перехватчик в api/client.js.
     }
-  }, [handleLogout]);
+  }, []);
 
   // После появления токена подгружает профиль и счётчик заявок.
   useEffect(() => {
@@ -146,27 +142,16 @@ function App() {
       unreadCount={unreadCount}
     >
       {view === 'profile' && (
-        <ProfilePage
-          user={user}
-          onRefresh={refreshProfile}
-          onUnauthorized={handleLogout}
-          refreshing={isRefreshing}
-        />
+        <ProfilePage user={user} onRefresh={refreshProfile} refreshing={isRefreshing} />
       )}
 
-      {view === 'feed' && (
-        <FeedPage currentUser={user} onUnauthorized={handleLogout} />
-      )}
+      {view === 'feed' && <FeedPage currentUser={user} />}
 
-      {view === 'friends' && (
-        <FriendsPage onFriendsChanged={refreshProfile} onUnauthorized={handleLogout} />
-      )}
+      {view === 'friends' && <FriendsPage onFriendsChanged={refreshProfile} />}
 
-      {view === 'notifications' && (
-        <NotificationsPage onChanged={handleSocialChanged} onUnauthorized={handleLogout} />
-      )}
+      {view === 'notifications' && <NotificationsPage onChanged={handleSocialChanged} />}
 
-      {view === 'chat' && <ChatPage currentUser={user} onUnauthorized={handleLogout} />}
+      {view === 'chat' && <ChatPage currentUser={user} />}
     </Layout>
   );
 }

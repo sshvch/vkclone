@@ -9,7 +9,7 @@ import './SocialPages.css';
 const PAGE_SIZE = 12;
 
 // Страница друзей: все пользователи, поиск и список моих друзей.
-function FriendsPage({ onFriendsChanged, onUnauthorized }) {
+function FriendsPage({ onFriendsChanged }) {
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -47,14 +47,13 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
         setTotal(data.total);
         setPage(data.page);
       } catch (err) {
-        // Сессия истекла — разлогиниваем.
-        if (err.response?.status === 401) onUnauthorized?.();
+        // 401 обрабатывает глобальный перехватчик в api/client.js.
         setError(getErrorMessage(err, 'Не удалось загрузить пользователей'));
       } finally {
         setLoading(false);
       }
     },
-    [debouncedSearch, onUnauthorized],
+    [debouncedSearch],
   );
 
   // Загружает только друзей текущего пользователя.
@@ -67,13 +66,11 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
       setUsers(data);
       setTotal(data.length);
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось загрузить друзей'));
     } finally {
       setLoading(false);
     }
-  }, [onUnauthorized]);
+  }, []);
 
   // Перезагружаем список при смене вкладки или поискового запроса.
   useEffect(() => {
@@ -255,7 +252,6 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
         <PublicProfileModal
           userId={selectedId}
           onClose={() => setSelectedId(null)}
-          onUnauthorized={onUnauthorized}
         />
       )}
     </div>

@@ -12,7 +12,7 @@ const PAGE_SIZE = 10;
 const EMPTY_FORM = { text: '', imageUrl: '' };
 
 // Страница ленты: посты, лайки, комментарии и пагинация.
-function FeedPage({ currentUser, onUnauthorized }) {
+function FeedPage({ currentUser }) {
   const [posts, setPosts] = useState([]);
   const [authors, setAuthors] = useState({});
   const [total, setTotal] = useState(0);
@@ -43,14 +43,13 @@ function FeedPage({ currentUser, onUnauthorized }) {
         // Подтягиваем авторов пачкой, чтобы не запрашивать каждого отдельно.
         setAuthors(await fetchAuthors(data.items.map((post) => post.authorId), currentUser));
       } catch (err) {
-        // Сессия истекла — разлогиниваем.
-        if (err.response?.status === 401) onUnauthorized?.();
+        // 401 обрабатывает глобальный перехватчик в api/client.js.
         setError(getErrorMessage(err, 'Не удалось загрузить ленту'));
       } finally {
         setLoading(false);
       }
     },
-    [currentUser, onUnauthorized],
+    [currentUser],
   );
 
   // При открытии ленты загружаем первую страницу.
@@ -76,7 +75,6 @@ function FeedPage({ currentUser, onUnauthorized }) {
       setForm(EMPTY_FORM);
       await loadFeed(1);
     } catch (err) {
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось опубликовать пост'));
     } finally {
       setPublishing(false);
@@ -102,8 +100,6 @@ function FeedPage({ currentUser, onUnauthorized }) {
 
       setPosts((prev) => prev.map((item) => (item.id === post.id ? data : item)));
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, liked ? 'Не удалось убрать лайк' : 'Не удалось поставить лайк'));
     } finally {
       setLikePending(null);
@@ -122,8 +118,6 @@ function FeedPage({ currentUser, onUnauthorized }) {
       setPosts((prev) => prev.filter((item) => item.id !== post.id));
       setTotal((prev) => Math.max(0, prev - 1));
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось удалить пост'));
     } finally {
       setDeletingId(null);
@@ -212,7 +206,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
                   onClick={() => toggleLike(post)}
                   disabled={likePending === post.id}
                 >
-                  {liked ? '♥' : '♡'} {post.likesCount ?? 0}
+                  {liked ? '♥' : '♡'} {post.likes?.length ?? 0}
                 </button>
 
                 <div className="post-card__buttons">
@@ -238,11 +232,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
               </footer>
 
               {commentsOpen && (
-                <PostComments
-                  postId={post.id}
-                  currentUser={currentUser}
-                  onUnauthorized={onUnauthorized}
-                />
+                <PostComments postId={post.id} currentUser={currentUser} />
               )}
             </article>
           );
@@ -276,7 +266,6 @@ function FeedPage({ currentUser, onUnauthorized }) {
         <PublicProfileModal
           userId={selectedUserId}
           onClose={() => setSelectedUserId(null)}
-          onUnauthorized={onUnauthorized}
         />
       )}
     </div>

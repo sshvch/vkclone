@@ -20,7 +20,6 @@ public class CommentController : ControllerBase
         _commentService = commentService;
     }
 
-    // Добавить комментарий
     // Создаёт комментарий от имени текущего пользователя.
     [HttpPost]
     public async Task<IActionResult> AddComment([FromBody] AddCommentRequest request)
@@ -30,7 +29,6 @@ public class CommentController : ControllerBase
         return Ok(comment);
     }
 
-    // Комментарии к посту
     // Возвращает все комментарии указанного поста.
     [HttpGet("{postId}")]
     public async Task<IActionResult> GetComments(string postId)
@@ -39,7 +37,6 @@ public class CommentController : ControllerBase
         return Ok(comments);
     }
 
-    // Удалить комментарий
     // Удаляет комментарий; сервис проверяет, что это автор комментария.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteComment(string id)

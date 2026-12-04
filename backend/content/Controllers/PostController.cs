@@ -20,7 +20,6 @@ public class PostController : ControllerBase
         _postService = postService;
     }
 
-    // Создать пост
     // Создаёт пост от имени текущего пользователя.
     [HttpPost]
     public async Task<IActionResult> CreatePost([FromBody] CreatePostRequest request)
@@ -30,7 +29,6 @@ public class PostController : ControllerBase
         return Ok(post);
     }
 
-    // Лента постов
     // Отдаёт страницу постов с общим количеством для пагинации.
     [HttpGet("feed")]
     public async Task<IActionResult> GetFeed(
@@ -45,7 +43,6 @@ public class PostController : ControllerBase
         return Ok(new { items, total, page, pageSize });
     }
 
-    // Удалить пост
     // Удаляет пост; сервис проверяет, что это автор поста.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeletePost(string id)
@@ -54,7 +51,6 @@ public class PostController : ControllerBase
         return NoContent();
     }
 
-    // Поставить лайк
     // Добавляет лайк текущего пользователя к посту.
     [HttpPost("{id}/like")]
     public async Task<IActionResult> Like(string id)
@@ -63,7 +59,6 @@ public class PostController : ControllerBase
         return Ok(post);
     }
 
-    // Убрать лайк
     // Снимает лайк текущего пользователя с поста.
     [HttpDelete("{id}/like")]
     public async Task<IActionResult> Unlike(string id)

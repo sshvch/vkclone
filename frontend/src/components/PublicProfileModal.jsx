@@ -4,7 +4,7 @@ import { friendsLabel, getFullName } from '../utils/user';
 import UserAvatar from './UserAvatar';
 
 // Модальное окно с кратким профилем другого пользователя.
-function PublicProfileModal({ userId, onClose, onUnauthorized }) {
+function PublicProfileModal({ userId, onClose }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
 
@@ -19,7 +19,6 @@ function PublicProfileModal({ userId, onClose, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить профиль'));
       });
 
@@ -27,7 +26,7 @@ function PublicProfileModal({ userId, onClose, onUnauthorized }) {
       // Не обновляем состояние после закрытия окна.
       cancelled = true;
     };
-  }, [userId, onUnauthorized]);
+  }, [userId]);
 
   // Клик по фону закрывает окно, клик внутри окна — нет.
   return (

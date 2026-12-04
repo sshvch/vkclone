@@ -17,38 +17,28 @@ public class MessageRepository
         _messages = database.GetCollection<ChatMessage>("messages");
     }
 
-    // Создаёт два зеркальных индекса (A→B и B→A), чтобы переписка в любом направлении искалась быстро.
+    // Один индекс по ключу диалога и времени: переписка ищется в обе стороны сразу.
     public static void EnsureIndexes(IMongoDatabase database)
     {
         var messages = database.GetCollection<ChatMessage>("messages");
 
         messages.Indexes.CreateOne(new CreateIndexModel<ChatMessage>(
             Builders<ChatMessage>.IndexKeys
-                .Ascending(m => m.FromUserId)
-                .Ascending(m => m.ToUserId)
+                .Ascending(m => m.ConversationId)
                 .Descending(m => m.CreatedAt),
-            new CreateIndexOptions { Name = "ix_messages_from_to_created_at" }));
-
-        messages.Indexes.CreateOne(new CreateIndexModel<ChatMessage>(
-            Builders<ChatMessage>.IndexKeys
-                .Ascending(m => m.ToUserId)
-                .Ascending(m => m.FromUserId)
-                .Descending(m => m.CreatedAt),
-            new CreateIndexOptions { Name = "ix_messages_to_from_created_at" }));
+            new CreateIndexOptions { Name = "ix_messages_conversation_created_at" }));
     }
 
     // Сохраняет новое сообщение.
     public Task AddAsync(ChatMessage message)
         => _messages.InsertOneAsync(message);
 
-    // Возвращает последние сообщения переписки в хронологическом порядке.
-    public async Task<List<ChatMessage>> GetConversationAsync(string firstUserId, string secondUserId, int limit)
+    // Возвращает последние сообщения диалога в хронологическом порядке.
+    public async Task<List<ChatMessage>> GetConversationAsync(string conversationId, int limit)
     {
-        // Берём сообщения в обе стороны: от первого второму и наоборот.
+        // Все сообщения диалога уже помечены общим ключом.
         var messages = await _messages
-            .Find(m =>
-                (m.FromUserId == firstUserId && m.ToUserId == secondUserId) ||
-                (m.FromUserId == secondUserId && m.ToUserId == firstUserId))
+            .Find(m => m.ConversationId == conversationId)
             // Сначала берём самые новые limit штук, а потом разворачиваем в прямой порядок.
             .SortByDescending(m => m.CreatedAt)
             .Limit(limit)

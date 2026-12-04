@@ -18,7 +18,6 @@ public class ChatHub : Hub
         _chatService = chat;
     }
 
-    // Отправить сообщение
     // Сохраняет сообщение и рассылает его обоим участникам.
     public async Task SendMessage(string toUserId, string text)
     {

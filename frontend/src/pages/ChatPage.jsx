@@ -13,7 +13,7 @@ const STATUS_LABELS = {
 };
 
 // Экран чата: список друзей, переписка и обновления в реальном времени.
-function ChatPage({ currentUser, onUnauthorized }) {
+function ChatPage({ currentUser }) {
   const [friends, setFriends] = useState([]);
   const [peer, setPeer] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -46,8 +46,6 @@ function ChatPage({ currentUser, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        // Сессия истекла — разлогиниваем.
-        if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить друзей'));
       })
       .finally(() => {
@@ -57,7 +55,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
     return () => {
       cancelled = true;
     };
-  }, [onUnauthorized]);
+  }, []);
 
   // Загружает переписку при выборе собеседника.
   useEffect(() => {
@@ -78,8 +76,6 @@ function ChatPage({ currentUser, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        // Сессия истекла — разлогиниваем.
-        if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить переписку'));
       })
       .finally(() => {
@@ -89,7 +85,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
     return () => {
       cancelled = true;
     };
-  }, [peer, onUnauthorized]);
+  }, [peer]);
 
   // Поднимает соединение SignalR и слушает входящие сообщения.
   useEffect(() => {

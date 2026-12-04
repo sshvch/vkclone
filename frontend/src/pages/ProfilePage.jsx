@@ -14,7 +14,7 @@ function InfoRow({ label, value }) {
 }
 
 // Страница профиля: просмотр данных, редактирование и аватар.
-function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
+function ProfilePage({ user, onRefresh, refreshing = false }) {
   const fullName = getFullName(user);
   const registeredAt = formatDate(user.createdAt);
   const friendsCount = user.friendsCount ?? 0;
@@ -57,12 +57,6 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       setEditing(false);
       await onRefresh?.();
     } catch (err) {
-      // Сессия истекла — разлогиниваем и не показываем ошибку формы.
-      if (err.response?.status === 401) {
-        onUnauthorized?.();
-        return;
-      }
-
       setError(getErrorMessage(err, 'Не удалось сохранить профиль'));
     } finally {
       setSaving(false);
@@ -84,12 +78,6 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       await usersApi.post('/users/profile/avatar', data);
       await onRefresh?.();
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) {
-        onUnauthorized?.();
-        return;
-      }
-
       setError(getErrorMessage(err, 'Не удалось загрузить аватар'));
     } finally {
       setUploading(false);
@@ -107,12 +95,6 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       await usersApi.delete('/users/profile/avatar');
       await onRefresh?.();
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) {
-        onUnauthorized?.();
-        return;
-      }
-
       setError(getErrorMessage(err, 'Не удалось удалить аватар'));
     } finally {
       setUploading(false);

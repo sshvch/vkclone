@@ -24,12 +24,9 @@ public class Post
     public string? ImageUrl { get; set; }
 
     // Список id пользователей, поставивших лайк (заодно защищает от повторов).
+    // Количество лайков — это просто Likes.Count, отдельное поле не нужно.
     [BsonElement("likes")]
     public List<string> Likes { get; set; } = new();
-
-    // Кэш количества лайков, чтобы не считать список каждый раз.
-    [BsonElement("likes_count")]
-    public int LikesCount { get; set; } = 0;
 
     // Время создания в UTC.
     [BsonElement("created_at")]

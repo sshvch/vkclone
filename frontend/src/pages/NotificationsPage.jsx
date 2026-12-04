@@ -5,7 +5,7 @@ import UserAvatar from '../components/UserAvatar';
 import './SocialPages.css';
 
 // Страница заявок в друзья: принять, отклонить или отметить просмотренной.
-function NotificationsPage({ onChanged, onUnauthorized }) {
+function NotificationsPage({ onChanged }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,13 +20,11 @@ function NotificationsPage({ onChanged, onUnauthorized }) {
       const { data } = await usersApi.get('/users/me/friend-requests');
       setItems(data);
     } catch (err) {
-      // Сессия истекла — разлогиниваем.
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось загрузить заявки'));
     } finally {
       setLoading(false);
     }
-  }, [onUnauthorized]);
+  }, []);
 
   // Загружаем заявки при открытии страницы.
   useEffect(() => {

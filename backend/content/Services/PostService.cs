@@ -74,7 +74,6 @@ public class PostService
         if (!post.Likes.Contains(userId))
         {
             post.Likes.Add(userId);
-            post.LikesCount = post.Likes.Count;
             await _postRepository.ReplaceAsync(post);
         }
 
@@ -90,7 +89,6 @@ public class PostService
         // Remove возвращает true, только если лайк действительно был.
         if (post.Likes.Remove(userId))
         {
-            post.LikesCount = post.Likes.Count;
             await _postRepository.ReplaceAsync(post);
         }
 

@@ -19,7 +19,6 @@ public class MessagesController : ControllerBase
         _chatService = chat;
     }
 
-    // История переписки с пользователем
     // Возвращает последние сообщения между текущим пользователем и собеседником.
     [HttpGet("{peerId}")]
     public async Task<IActionResult> GetHistory(string peerId, [FromQuery] int limit = 100)

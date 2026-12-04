@@ -5,7 +5,7 @@ import { formatDateTime, getFullName } from '../utils/user';
 import UserAvatar from './UserAvatar';
 
 // Блок комментариев под постом: загрузка, отправка и удаление.
-function PostComments({ postId, currentUser, onUnauthorized }) {
+function PostComments({ postId, currentUser }) {
   // Список комментариев, их авторы и состояния загрузки/отправки.
   const [comments, setComments] = useState([]);
   const [authors, setAuthors] = useState({});
@@ -31,7 +31,6 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить комментарии'));
       })
       .finally(() => {
@@ -42,7 +41,7 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       // Отменяем обновление состояния, если компонент уже размонтирован.
       cancelled = true;
     };
-  }, [postId, currentUser, onUnauthorized]);
+  }, [postId, currentUser]);
 
   // Отправляет новый комментарий и добавляет его в список.
   const send = async (event) => {
@@ -60,7 +59,6 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       setAuthors((prev) => ({ ...prev, [data.authorId]: currentUser }));
       setText('');
     } catch (err) {
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось отправить комментарий'));
     } finally {
       setSending(false);
@@ -78,7 +76,6 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       await contentApi.delete(`/comments/${comment.id}`);
       setComments((prev) => prev.filter((item) => item.id !== comment.id));
     } catch (err) {
-      if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось удалить комментарий'));
     } finally {
       setDeletingId(null);

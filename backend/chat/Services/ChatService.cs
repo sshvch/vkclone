@@ -36,6 +36,7 @@ public class ChatService
         {
             FromUserId = fromUserId,
             ToUserId = toUserId,
+            ConversationId = ChatMessage.BuildConversationId(fromUserId, toUserId),
             Text = text.Trim()
         };
 
@@ -47,7 +48,8 @@ public class ChatService
     // Возвращает историю переписки с собеседником в виде DTO.
     public async Task<List<DtoMessage>> GetHistoryAsync(string userId, string peerId, int limit = 100)
     {
-        var messages = await _messageRepository.GetConversationAsync(userId, peerId, limit);
+        var conversationId = ChatMessage.BuildConversationId(userId, peerId);
+        var messages = await _messageRepository.GetConversationAsync(conversationId, limit);
         return messages.Select(m => new DtoMessage(m)).ToList();
     }
 }
