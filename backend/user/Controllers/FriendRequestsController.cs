@@ -35,21 +35,25 @@ public class FriendRequestsController : ControllerBase
 
     // Принять заявку
     [HttpPost("{id}/accept")]
-    public Task<IActionResult> Accept(string id) => Process(id, _friendRequests.AcceptAsync);
+    public async Task<IActionResult> Accept(string id)
+    {
+        await _friendRequests.AcceptAsync(User.GetUserId(), id);
+        return NoContent();
+    }
 
     // Отклонить заявку
     [HttpPost("{id}/decline")]
-    public Task<IActionResult> Decline(string id) => Process(id, _friendRequests.DeclineAsync);
+    public async Task<IActionResult> Decline(string id)
+    {
+        await _friendRequests.DeclineAsync(User.GetUserId(), id);
+        return NoContent();
+    }
 
     // Отметить заявку прочитанной
     [HttpPost("{id}/read")]
-    public Task<IActionResult> MarkRead(string id) => Process(id, _friendRequests.MarkReadAsync);
-
-    private async Task<IActionResult> Process(
-        string id,
-        Func<string, string, Task> action)
+    public async Task<IActionResult> MarkRead(string id)
     {
-        await action(User.GetUserId(), id);
+        await _friendRequests.MarkReadAsync(User.GetUserId(), id);
         return NoContent();
     }
 }
