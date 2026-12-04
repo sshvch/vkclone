@@ -37,7 +37,4 @@ public class AuthRepository
 
     public Task InsertAsync(User user) =>
         _users.InsertOneAsync(user);
-
-    public Task UpdateAsync(User user) =>
-        _users.ReplaceOneAsync(u => u.Id == user.Id, user);
 }

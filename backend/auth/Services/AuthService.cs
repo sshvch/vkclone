@@ -38,14 +38,6 @@ public class AuthService
         if (user is null || !VerifyPassword(user, password))
             throw new UnauthorizedException("Неверный email или пароль");
 
-        // Пользователи, созданные до перехода на хеширование, обновляются
-        // при первом успешном входе.
-        if (!LooksHashed(user.PasswordHash))
-        {
-            user.PasswordHash = _passwordHasher.HashPassword(user, password);
-            await _authRepository.UpdateAsync(user);
-        }
-
         return _serviceToken.GenerateToken(
             user.Email,
             user.Id,
@@ -73,17 +65,9 @@ public class AuthService
         return new DtoUserResponse(user);
     }
 
-    private bool VerifyPassword(User user, string password)
-    {
-        if (!LooksHashed(user.PasswordHash))
-            return user.PasswordHash == password;
-
-        return _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password)
+    private bool VerifyPassword(User user, string password) =>
+        _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password)
             != PasswordVerificationResult.Failed;
-    }
-
-    private static bool LooksHashed(string value) =>
-        value.StartsWith("AQAAAA", StringComparison.Ordinal);
 
     private static string NormalizeEmail(string email) =>
         email.Trim().ToLowerInvariant();
