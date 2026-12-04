@@ -8,11 +8,11 @@ namespace Chat.Hubs;
 [Authorize]
 public class ChatHub : Hub
 {
-    private readonly ChatService _chat;
+    private readonly ChatService _chatService;
 
     public ChatHub(ChatService chat)
     {
-        _chat = chat;
+        _chatService = chat;
     }
 
     // Отправить сообщение
@@ -24,7 +24,7 @@ public class ChatHub : Hub
 
         try
         {
-            var message = await _chat.SendAsync(fromUserId, toUserId, text);
+            var message = await _chatService.SendAsync(fromUserId, toUserId, text);
 
             await Clients.User(toUserId).SendAsync("ReceiveMessage", message);
             await Clients.Caller.SendAsync("ReceiveMessage", message);

@@ -30,9 +30,8 @@ public class Friendship
     [BsonElement("updated_at")]
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    /// <summary>
+
     /// Пара друзей хранится в одном порядке, чтобы (A, B) и (B, A) были одной записью.
-    /// </summary>
     public static (string UserA, string UserB) OrderPair(string firstUserId, string secondUserId)
         => string.CompareOrdinal(firstUserId, secondUserId) <= 0
             ? (firstUserId, secondUserId)

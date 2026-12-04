@@ -9,11 +9,11 @@ public class ChatService
 {
     private const int MaxMessageLength = 2000;
 
-    private readonly MessageRepository _messages;
+    private readonly MessageRepository _messageRepository;
 
     public ChatService(MessageRepository messages)
     {
-        _messages = messages;
+        _messageRepository = messages;
     }
 
     public async Task<DtoMessage> SendAsync(string fromUserId, string toUserId, string text)
@@ -34,14 +34,14 @@ public class ChatService
             Text = text.Trim()
         };
 
-        await _messages.AddAsync(message);
+        await _messageRepository.AddAsync(message);
 
         return new DtoMessage(message);
     }
 
     public async Task<List<DtoMessage>> GetHistoryAsync(string userId, string peerId, int limit = 100)
     {
-        var messages = await _messages.GetConversationAsync(userId, peerId, limit);
+        var messages = await _messageRepository.GetConversationAsync(userId, peerId, limit);
         return messages.Select(m => new DtoMessage(m)).ToList();
     }
 }

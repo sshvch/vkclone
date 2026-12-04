@@ -10,18 +10,18 @@ namespace user.Controllers;
 [Route("api/users/me/friend-requests")]
 public class FriendRequestsController : ControllerBase
 {
-    private readonly FriendRequestService _friendRequests;
+    private readonly FriendRequestService _friendRequestService;
 
     public FriendRequestsController(FriendRequestService friendRequests)
     {
-        _friendRequests = friendRequests;
+        _friendRequestService = friendRequests;
     }
 
     // Отправить заявку
     [HttpPost("{userId}")]
     public async Task<IActionResult> Send(string userId)
     {
-        var request = await _friendRequests.SendAsync(User.GetUserId(), userId);
+        var request = await _friendRequestService.SendAsync(User.GetUserId(), userId);
         return Ok(request);
     }
 
@@ -29,7 +29,7 @@ public class FriendRequestsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetIncoming()
     {
-        var requests = await _friendRequests.GetIncomingAsync(User.GetUserId());
+        var requests = await _friendRequestService.GetIncomingAsync(User.GetUserId());
         return Ok(requests);
     }
 
@@ -37,7 +37,7 @@ public class FriendRequestsController : ControllerBase
     [HttpPost("{id}/accept")]
     public async Task<IActionResult> Accept(string id)
     {
-        await _friendRequests.AcceptAsync(User.GetUserId(), id);
+        await _friendRequestService.AcceptAsync(User.GetUserId(), id);
         return NoContent();
     }
 
@@ -45,7 +45,7 @@ public class FriendRequestsController : ControllerBase
     [HttpPost("{id}/decline")]
     public async Task<IActionResult> Decline(string id)
     {
-        await _friendRequests.DeclineAsync(User.GetUserId(), id);
+        await _friendRequestService.DeclineAsync(User.GetUserId(), id);
         return NoContent();
     }
 
@@ -53,7 +53,7 @@ public class FriendRequestsController : ControllerBase
     [HttpPost("{id}/read")]
     public async Task<IActionResult> MarkRead(string id)
     {
-        await _friendRequests.MarkReadAsync(User.GetUserId(), id);
+        await _friendRequestService.MarkReadAsync(User.GetUserId(), id);
         return NoContent();
     }
 }

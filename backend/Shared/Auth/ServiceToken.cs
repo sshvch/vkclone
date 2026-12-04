@@ -8,16 +8,16 @@ namespace Auth;
 
 public class ServiceToken
 {
-    private readonly IConfiguration _config;
+    private readonly IConfiguration _configuration;
 
     public ServiceToken(IConfiguration config)
     {
-        _config = config;
+        _configuration = config;
     }
 
     public string GenerateToken(string email, string userId, string firstName, string lastName)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["jwt:Key"]!));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["jwt:Key"]!));
         var claims = new[]
         {
             new Claim(ClaimTypes.Name, email),
@@ -27,8 +27,8 @@ public class ServiceToken
         };
 
         var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
+            issuer: _configuration["Jwt:Issuer"],
+            audience: _configuration["Jwt:Audience"],
             claims: claims,
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)

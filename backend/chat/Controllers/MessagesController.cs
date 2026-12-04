@@ -10,11 +10,11 @@ namespace Chat.Controllers;
 [Route("api/messages")]
 public class MessagesController : ControllerBase
 {
-    private readonly ChatService _chat;
+    private readonly ChatService _chatService;
 
     public MessagesController(ChatService chat)
     {
-        _chat = chat;
+        _chatService = chat;
     }
 
     // История переписки с пользователем
@@ -23,7 +23,7 @@ public class MessagesController : ControllerBase
     {
         limit = Math.Clamp(limit, 1, 200);
 
-        var messages = await _chat.GetHistoryAsync(User.GetUserId(), peerId, limit);
+        var messages = await _chatService.GetHistoryAsync(User.GetUserId(), peerId, limit);
         return Ok(messages);
     }
 }

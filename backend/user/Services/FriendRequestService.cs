@@ -7,15 +7,15 @@ namespace user.Services;
 
 public class FriendRequestService
 {
-    private readonly FriendshipRepository _friendships;
-    private readonly UserRepository _users;
+    private readonly FriendshipRepository _friendshipRepository;
+    private readonly UserRepository _userRepository;
 
     public FriendRequestService(
         FriendshipRepository friendships,
         UserRepository users)
     {
-        _friendships = friendships;
-        _users = users;
+        _friendshipRepository = friendships;
+        _userRepository = users;
     }
 
     public async Task<DtoFriendRequest> SendAsync(string fromUserId, string toUserId)
@@ -23,13 +23,13 @@ public class FriendRequestService
         if (fromUserId == toUserId)
             throw new ValidationException("Нельзя отправить заявку самому себе");
 
-        var me = await _users.FindUserById(fromUserId)
+        var me = await _userRepository.FindUserById(fromUserId)
             ?? throw new NotFoundException("Ваш профиль не найден");
 
-        if (await _users.FindUserById(toUserId) is null)
+        if (await _userRepository.FindUserById(toUserId) is null)
             throw new NotFoundException("Пользователь не найден");
 
-        var existing = await _friendships.FindBetweenAsync(fromUserId, toUserId);
+        var existing = await _friendshipRepository.FindBetweenAsync(fromUserId, toUserId);
 
         if (existing?.Status == FriendshipStatus.Accepted)
             throw new ConflictException("Пользователь уже у вас в друзьях");
@@ -47,7 +47,7 @@ public class FriendRequestService
             existing.CreatedAt = DateTime.UtcNow;
             existing.UpdatedAt = DateTime.UtcNow;
 
-            await _friendships.UpdateAsync(existing);
+            await _friendshipRepository.UpdateAsync(existing);
             request = existing;
         }
         else
@@ -62,20 +62,20 @@ public class FriendRequestService
                 RequestedBy = fromUserId
             };
 
-            await _friendships.CreateAsync(request);
+            await _friendshipRepository.CreateAsync(request);
         }
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(fromUserId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(fromUserId);
         return new DtoFriendRequest(request, me, friendsCount);
     }
 
     public async Task<List<DtoFriendRequest>> GetIncomingAsync(string userId)
     {
-        var incoming = await _friendships.GetIncomingPendingAsync(userId);
+        var incoming = await _friendshipRepository.GetIncomingPendingAsync(userId);
 
-        var senders = await _users.FindByIdsAsync(incoming.Select(f => f.RequestedBy));
+        var senders = await _userRepository.FindByIdsAsync(incoming.Select(f => f.RequestedBy));
         var byId = senders.ToDictionary(u => u.Id);
-        var counts = await _friendships.CountAcceptedForUsersAsync(senders.Select(u => u.Id));
+        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(senders.Select(u => u.Id));
 
         return incoming
             .Select(f => new DtoFriendRequest(
@@ -93,7 +93,7 @@ public class FriendRequestService
         request.IsRead = true;
         request.UpdatedAt = DateTime.UtcNow;
 
-        await _friendships.UpdateAsync(request);
+        await _friendshipRepository.UpdateAsync(request);
     }
 
     public async Task DeclineAsync(string userId, string requestId)
@@ -104,7 +104,7 @@ public class FriendRequestService
         request.IsRead = true;
         request.UpdatedAt = DateTime.UtcNow;
 
-        await _friendships.UpdateAsync(request);
+        await _friendshipRepository.UpdateAsync(request);
     }
 
     public async Task MarkReadAsync(string userId, string requestId)
@@ -114,12 +114,12 @@ public class FriendRequestService
         request.IsRead = true;
         request.UpdatedAt = DateTime.UtcNow;
 
-        await _friendships.UpdateAsync(request);
+        await _friendshipRepository.UpdateAsync(request);
     }
 
     private async Task<Friendship> GetOwnPendingAsync(string userId, string requestId)
     {
-        var request = await _friendships.FindByIdAsync(requestId)
+        var request = await _friendshipRepository.FindByIdAsync(requestId)
             ?? throw new NotFoundException("Заявка не найдена");
 
         if (request.UserA != userId && request.UserB != userId)

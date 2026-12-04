@@ -14,8 +14,8 @@ public class UserService
     private static readonly string[] AvatarExtensions = { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
 
     private readonly UserRepository _userRepository;
-    private readonly FriendshipRepository _friendships;
-    private readonly IWebHostEnvironment _env;
+    private readonly FriendshipRepository _friendshipRepository;
+    private readonly IWebHostEnvironment _environment;
 
     public UserService(
         UserRepository userRepository,
@@ -23,8 +23,8 @@ public class UserService
         IWebHostEnvironment env)
     {
         _userRepository = userRepository;
-        _friendships = friendships;
-        _env = env;
+        _friendshipRepository = friendships;
+        _environment = env;
     }
 
     public async Task<DtoUser> EnsureProfileAsync(UserProfileClaims claims)
@@ -49,7 +49,7 @@ public class UserService
         if (user is null)
             throw new NotFoundException("Пользователь не найден");
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(claims.Id);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(claims.Id);
         return new DtoUser(user, friendsCount);
     }
 
@@ -58,7 +58,7 @@ public class UserService
         var user = await _userRepository.FindUserById(userId)
             ?? throw new NotFoundException("Пользователь не найден");
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(userId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
         return new DtoUser(user, friendsCount);
     }
 
@@ -71,10 +71,10 @@ public class UserService
         var users = await _userRepository.GetUsersAsync(currentUserId, page, pageSize, search);
         var total = await _userRepository.CountUsersAsync(currentUserId, search);
 
-        var friendIds = (await _friendships.GetFriendIdsAsync(currentUserId)).ToHashSet();
-        var outgoingIds = (await _friendships.GetOutgoingPendingIdsAsync(currentUserId))
+        var friendIds = (await _friendshipRepository.GetFriendIdsAsync(currentUserId)).ToHashSet();
+        var outgoingIds = (await _friendshipRepository.GetOutgoingPendingIdsAsync(currentUserId))
             .ToHashSet();
-        var counts = await _friendships.CountAcceptedForUsersAsync(users.Select(u => u.Id));
+        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(users.Select(u => u.Id));
 
         var items = users
             .Select(u => new DtoUserListItem(
@@ -93,10 +93,10 @@ public class UserService
     {
         var users = await _userRepository.FindByIdsAsync(ids);
 
-        var friendIds = (await _friendships.GetFriendIdsAsync(currentUserId)).ToHashSet();
-        var outgoingIds = (await _friendships.GetOutgoingPendingIdsAsync(currentUserId))
+        var friendIds = (await _friendshipRepository.GetFriendIdsAsync(currentUserId)).ToHashSet();
+        var outgoingIds = (await _friendshipRepository.GetOutgoingPendingIdsAsync(currentUserId))
             .ToHashSet();
-        var counts = await _friendships.CountAcceptedForUsersAsync(users.Select(u => u.Id));
+        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(users.Select(u => u.Id));
 
         return users
             .Select(u => new DtoUserListItem(
@@ -109,9 +109,9 @@ public class UserService
 
     public async Task<List<DtoUserListItem>> GetFriendsAsync(string userId)
     {
-        var friendIds = await _friendships.GetFriendIdsAsync(userId);
+        var friendIds = await _friendshipRepository.GetFriendIdsAsync(userId);
         var friends = await _userRepository.FindByIdsAsync(friendIds);
-        var counts = await _friendships.CountAcceptedForUsersAsync(friends.Select(f => f.Id));
+        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(friends.Select(f => f.Id));
 
         return friends
             .OrderBy(f => f.FirstName)
@@ -129,15 +129,15 @@ public class UserService
         var target = await _userRepository.FindUserById(targetUserId)
             ?? throw new NotFoundException("Пользователь не найден");
 
-        var friendship = await _friendships.FindBetweenAsync(currentUserId, targetUserId);
+        var friendship = await _friendshipRepository.FindBetweenAsync(currentUserId, targetUserId);
         var isFriend = friendship?.Status == FriendshipStatus.Accepted;
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(targetUserId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(targetUserId);
 
         return new DtoPublicUser(target, friendsCount, isFriend);
     }
 
     public Task RemoveFriendAsync(string userId, string friendId)
-        => _friendships.DeleteBetweenAsync(userId, friendId);
+        => _friendshipRepository.DeleteBetweenAsync(userId, friendId);
 
     public async Task<DtoUser> UpdateProfileAsync(string userId, DtoUpdateProfile request)
     {
@@ -164,7 +164,7 @@ public class UserService
 
         await _userRepository.UpdateAsync(user);
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(userId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
         return new DtoUser(user, friendsCount);
     }
 
@@ -197,7 +197,7 @@ public class UserService
         user.AvatarUrl = "/avatars/" + fileName;
         await _userRepository.UpdateAsync(user);
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(userId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
         return new DtoUser(user, friendsCount);
     }
 
@@ -212,13 +212,13 @@ public class UserService
         user.AvatarUrl = null;
         await _userRepository.UpdateAsync(user);
 
-        var friendsCount = (int)await _friendships.CountAcceptedAsync(userId);
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
         return new DtoUser(user, friendsCount);
     }
 
     private string AvatarFolder()
     {
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var webRoot = _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
         return Path.Combine(webRoot, "avatars");
     }
 
