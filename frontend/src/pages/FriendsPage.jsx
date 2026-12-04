@@ -5,8 +5,10 @@ import PublicProfileModal from '../components/PublicProfileModal';
 import UserAvatar from '../components/UserAvatar';
 import './SocialPages.css';
 
+// Сколько пользователей на одной странице.
 const PAGE_SIZE = 12;
 
+// Страница друзей: все пользователи, поиск и список моих друзей.
 function FriendsPage({ onFriendsChanged, onUnauthorized }) {
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
@@ -19,11 +21,14 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
   const [actionId, setActionId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
+  // Ждём паузу в наборе, чтобы не отправлять запрос на каждую букву.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 350);
+    // Отменяем прошлый таймер, если пользователь продолжает печатать.
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Загружает всех пользователей с учётом поиска и пагинации.
   const loadAll = useCallback(
     async (targetPage) => {
       setLoading(true);
@@ -42,6 +47,7 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
         setTotal(data.total);
         setPage(data.page);
       } catch (err) {
+        // Сессия истекла — разлогиниваем.
         if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить пользователей'));
       } finally {
@@ -51,6 +57,7 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
     [debouncedSearch, onUnauthorized],
   );
 
+  // Загружает только друзей текущего пользователя.
   const loadFriends = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -60,6 +67,7 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
       setUsers(data);
       setTotal(data.length);
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось загрузить друзей'));
     } finally {
@@ -67,14 +75,17 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
     }
   }, [onUnauthorized]);
 
+  // Перезагружаем список при смене вкладки или поискового запроса.
   useEffect(() => {
     if (tab === 'all') loadAll(1);
   }, [tab, loadAll]);
 
+  // Для вкладки друзей загружаем отдельный список.
   useEffect(() => {
     if (tab === 'friends') loadFriends();
   }, [tab, loadFriends]);
 
+  // Отправляет заявку в друзья и помечает пользователя в списке.
   const sendRequest = async (userId) => {
     setActionId(userId);
     setError('');
@@ -93,6 +104,7 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
     }
   };
 
+  // Удаляет пользователя из друзей и обновляет счётчики.
   const removeFriend = async (userId) => {
     setActionId(userId);
     setError('');
@@ -121,6 +133,7 @@ function FriendsPage({ onFriendsChanged, onUnauthorized }) {
     }
   };
 
+  // Общее число страниц для пагинации.
   const pagesCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (

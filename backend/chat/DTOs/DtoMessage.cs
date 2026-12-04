@@ -2,10 +2,13 @@ using Chat.Models;
 
 namespace Chat.DTOs;
 
+// DTO сообщения для отдачи наружу, чтобы не светить лишние поля модели.
 public class DtoMessage
 {
+    // Пустой конструктор нужен для десериализации.
     public DtoMessage() { }
 
+    // Собирает DTO из доменной модели сообщения.
     public DtoMessage(ChatMessage message)
     {
         Id = message.Id;

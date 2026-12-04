@@ -6,6 +6,8 @@ using user.Services;
 
 namespace user.Controllers;
 
+// HTTP-точка входа для профиля пользователя: свой профиль,
+// редактирование, аватар, список людей, друзья и чужие профили.
 [ApiController]
 [Authorize]
 [Route("api/users")]
@@ -13,6 +15,7 @@ public class UserController : ControllerBase
 {
     private readonly UserService _userService;
 
+    // Получаем сервис профилей через DI.
     public UserController(UserService userService)
     {
         _userService = userService;
@@ -57,6 +60,8 @@ public class UserController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null)
     {
+        // Защищаемся от некорректных параметров: страница не меньше 1,
+        // размер страницы ограничен диапазоном 1..50.
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
 
@@ -70,12 +75,15 @@ public class UserController : ControllerBase
     [HttpGet("batch")]
     public async Task<IActionResult> GetByIds([FromQuery] string? ids)
     {
+        // Разбиваем строку по запятым, убираем пустые и повторяющиеся id.
+        // Ограничение в 100 штук не даёт одному запросу раздуться.
         var parsed = (ids ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct()
             .Take(100)
             .ToList();
 
+        // Если после разбора ничего не осталось — сразу отдаём пустой список.
         if (parsed.Count == 0)
             return Ok(Array.Empty<DtoUserListItem>());
 

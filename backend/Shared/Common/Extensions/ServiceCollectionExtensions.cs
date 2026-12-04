@@ -17,8 +17,10 @@ namespace Shared.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions
 {
+    // Имя CORS-политики, чтобы не писать строку в разных местах.
     public const string CorsPolicy = "AllowReact";
 
+    // Регистрирует настройки Mongo и singleton-клиент базы.
     public static IServiceCollection AddMongoDatabase(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -40,6 +42,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    // Настраивает JWT-аутентификацию: проверку подписи, срока и издателя.
     public static IServiceCollection AddJwtAuthentication(
         this IServiceCollection services,
         Action<JwtBearerOptions>? configure = null)
@@ -57,6 +60,7 @@ public static class ServiceCollectionExtensions
 
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
+                    // Проверяем все ключевые поля токена, чтобы отсечь подделки.
                     ValidateIssuer = true,
                     ValidateAudience = true,
                     ValidateLifetime = true,
@@ -73,11 +77,13 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    // Разрешает запросы с фронтенда; адреса берутся из конфигурации.
     public static IServiceCollection AddAppCors(
         this IServiceCollection services,
         IConfiguration configuration)
     {
         var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        // Если список не задан, используем адреса локальной разработки.
         if (origins is null || origins.Length == 0)
         {
             origins =
@@ -100,6 +106,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    // Настраивает Swagger и кнопку авторизации по Bearer-токену.
     public static IServiceCollection AddSwaggerWithAuth(this IServiceCollection services)
     {
         services.AddEndpointsApiExplorer();
@@ -131,6 +138,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    // Добавляет health checks, включая проверку доступности MongoDB.
     public static IServiceCollection AddAppHealthChecks(this IServiceCollection services)
     {
         services

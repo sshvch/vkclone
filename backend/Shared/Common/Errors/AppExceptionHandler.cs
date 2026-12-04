@@ -11,6 +11,7 @@ namespace Shared.Errors;
 /// </summary>
 public sealed class AppExceptionHandler(ILogger<AppExceptionHandler> logger) : IExceptionHandler
 {
+    // Пробует превратить исключение в ProblemDetails; возвращает true, если обработал.
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -23,6 +24,7 @@ public sealed class AppExceptionHandler(ILogger<AppExceptionHandler> logger) : I
             return false;
         }
 
+        // Логируем ожидаемую ошибку без стектрейса: это не сбой сервера.
         logger.LogInformation(
             "Запрос {Method} {Path} завершился ошибкой {StatusCode}: {Message}",
             httpContext.Request.Method,
@@ -33,6 +35,7 @@ public sealed class AppExceptionHandler(ILogger<AppExceptionHandler> logger) : I
         httpContext.Response.StatusCode = appException.StatusCode;
         httpContext.Response.ContentType = "application/problem+json";
 
+        // Формируем ответ в едином формате ProblemDetails.
         await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
         {
             Status = appException.StatusCode,

@@ -6,6 +6,8 @@ namespace Shared.Configuration;
 /// </summary>
 public class MongoDbSettings
 {
+    // Адрес подключения к MongoDB.
     public string ConnectionString { get; set; } = string.Empty;
+    // Имя базы, с которой работает сервис.
     public string DatabaseName { get; set; } = string.Empty;
 }

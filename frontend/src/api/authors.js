@@ -9,8 +9,10 @@ export async function fetchAuthors(ids, currentUser) {
   const missing = new Set();
 
   for (const id of ids) {
+    // Пропускаем пустые id и тех, кого уже нашли или запросили.
     if (!id || id in authors || missing.has(id)) continue;
 
+    // Текущего пользователя берём из памяти, без запроса к серверу.
     if (currentUser?.id === id) {
       authors[id] = currentUser;
       continue;
@@ -19,6 +21,7 @@ export async function fetchAuthors(ids, currentUser) {
     missing.add(id);
   }
 
+  // Если все авторы уже известны, лишний запрос не нужен.
   if (missing.size === 0) return authors;
 
   try {
@@ -26,6 +29,7 @@ export async function fetchAuthors(ids, currentUser) {
       params: { ids: [...missing].join(',') },
     });
 
+    // Раскладываем полученных пользователей по id для быстрого доступа.
     for (const user of data) {
       authors[user.id] = user;
     }
@@ -33,6 +37,7 @@ export async function fetchAuthors(ids, currentUser) {
     // Если пакетный эндпоинт недоступен, карточки просто останутся без имени.
   }
 
+  // Не найденных авторов помечаем null, чтобы не запрашивать их повторно.
   for (const id of missing) {
     if (!(id in authors)) authors[id] = null;
   }

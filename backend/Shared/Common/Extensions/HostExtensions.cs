@@ -4,6 +4,7 @@ using Serilog;
 
 namespace Shared.Extensions;
 
+// Общие настройки хоста: структурированные логи Serilog.
 public static class HostExtensions
 {
     /// <summary>
@@ -15,6 +16,7 @@ public static class HostExtensions
             .Enrich.FromLogContext()
             .WriteTo.Console());
 
+    // Включает логирование каждого HTTP-запроса через Serilog.
     public static WebApplication UseAppRequestLogging(this WebApplication app)
     {
         app.UseSerilogRequestLogging();

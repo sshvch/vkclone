@@ -6,17 +6,21 @@ using Microsoft.Extensions.Configuration;
 
 namespace Auth;
 
+// Выпускает JWT-токены для вошедших пользователей.
 public class ServiceToken
 {
     private readonly IConfiguration _configuration;
 
+    // Сохраняет конфигурацию, из которой берутся ключ и параметры токена.
     public ServiceToken(IConfiguration config)
     {
         _configuration = config;
     }
 
+    // Собирает и подписывает JWT с базовыми данными пользователя.
     public string GenerateToken(string email, string userId, string firstName, string lastName)
     {
+        // Ключ подписи берём из конфигурации и превращаем в байты.
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["jwt:Key"]!));
         var claims = new[]
         {

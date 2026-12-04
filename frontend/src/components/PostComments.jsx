@@ -4,7 +4,9 @@ import { fetchAuthors } from '../api/authors';
 import { formatDateTime, getFullName } from '../utils/user';
 import UserAvatar from './UserAvatar';
 
+// Блок комментариев под постом: загрузка, отправка и удаление.
 function PostComments({ postId, currentUser, onUnauthorized }) {
+  // Список комментариев, их авторы и состояния загрузки/отправки.
   const [comments, setComments] = useState([]);
   const [authors, setAuthors] = useState({});
   const [loading, setLoading] = useState(true);
@@ -13,6 +15,7 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
   const [sending, setSending] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
+  // Загружает комментарии поста и подтягивает данные их авторов.
   useEffect(() => {
     let cancelled = false;
 
@@ -36,10 +39,12 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       });
 
     return () => {
+      // Отменяем обновление состояния, если компонент уже размонтирован.
       cancelled = true;
     };
   }, [postId, currentUser, onUnauthorized]);
 
+  // Отправляет новый комментарий и добавляет его в список.
   const send = async (event) => {
     event.preventDefault();
 
@@ -51,6 +56,7 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
     try {
       const { data } = await contentApi.post('/comments', { postId, text });
       setComments((prev) => [...prev, data]);
+      // Автор нового комментария — текущий пользователь, берём его из памяти.
       setAuthors((prev) => ({ ...prev, [data.authorId]: currentUser }));
       setText('');
     } catch (err) {
@@ -61,6 +67,7 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
     }
   };
 
+  // Удаляет комментарий после подтверждения пользователя.
   const deleteComment = async (comment) => {
     if (!window.confirm('Удалить комментарий?')) return;
 
@@ -89,6 +96,7 @@ function PostComments({ postId, currentUser, onUnauthorized }) {
       )}
 
       {comments.map((comment) => {
+        // Автор может быть ещё не загружен — тогда покажем заглушку.
         const author = authors[comment.authorId];
 
         return (

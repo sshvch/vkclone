@@ -2,10 +2,13 @@ using user.Models;
 
 namespace user.DTOs;
 
+// Короткая карточка пользователя для списков, поиска и авторов.
 public class DtoUserListItem
 {
+    // Пустой конструктор нужен для десериализации.
     public DtoUserListItem() { }
 
+    // Заполняет карточку данными пользователя и признаками для кнопок.
     public DtoUserListItem(User user, int friendsCount, bool isFriend, bool hasOutgoingRequest)
     {
         Id = user.Id;

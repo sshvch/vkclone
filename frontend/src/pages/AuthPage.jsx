@@ -2,7 +2,9 @@ import { useState } from 'react';
 import axios from 'axios';
 import { API_URL, getErrorMessage } from '../api/client';
 
+// Экран входа и регистрации.
 function AuthPage({ onAuthorized }) {
+  // true — форма входа, false — форма регистрации.
   const [isLoginView, setIsLoginView] = useState(true);
 
   const [loginData, setLoginData] = useState({ email: '', password: '' });
@@ -11,12 +13,14 @@ function AuthPage({ onAuthorized }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '' });
 
+  // Отправляет данные входа и передаёт полученный токен наверх.
   const handleLogin = async (e) => {
     e.preventDefault();
     setMessage({ text: '', type: '' });
     setIsSubmitting(true);
     try {
       const res = await axios.post(`${API_URL}/auth/login`, loginData);
+      // Сервер должен вернуть токен, иначе считать вход неудачным.
       if (!res.data.token) {
         throw new Error('Сервер не вернул токен');
       }
@@ -28,6 +32,7 @@ function AuthPage({ onAuthorized }) {
     }
   };
 
+  // Регистрирует пользователя и возвращает на форму входа.
   const handleRegister = async (e) => {
     e.preventDefault();
     setMessage({ text: '', type: '' });
@@ -45,6 +50,7 @@ function AuthPage({ onAuthorized }) {
     }
   };
 
+  // Переключает формы входа и регистрации, убирая старое сообщение.
   const switchView = (toLogin) => {
     setIsLoginView(toLogin);
     setMessage({ text: '', type: '' });

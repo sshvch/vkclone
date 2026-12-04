@@ -1,13 +1,16 @@
+// Возвращает инициалы для аватара или «?», если имени нет.
 export function getInitials(user = {}) {
   const first = user.firstName?.[0] || '';
   const last = user.lastName?.[0] || '';
   return (first + last).toUpperCase() || '?';
 }
 
+// Собирает полное имя из имени и фамилии.
 export function getFullName(user = {}) {
   return `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Без имени';
 }
 
+// Выбирает правильную форму слова по числу (1 друг, 2 друга, 5 друзей).
 export function pluralize(count, one, few, many) {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -17,10 +20,12 @@ export function pluralize(count, one, few, many) {
   return many;
 }
 
+// Подпись с количеством друзей в правильной форме.
 export function friendsLabel(count) {
   return `${count} ${pluralize(count, 'друг', 'друга', 'друзей')}`;
 }
 
+// Форматирует дату в виде «день месяц год».
 export function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -32,6 +37,7 @@ export function formatDate(value) {
   });
 }
 
+// Форматирует дату и время без года — для комментариев и сообщений.
 export function formatDateTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -44,6 +50,7 @@ export function formatDateTime(value) {
   });
 }
 
+// Форматирует только время в формате «часы:минуты».
 export function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';

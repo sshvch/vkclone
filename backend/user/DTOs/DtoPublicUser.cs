@@ -2,10 +2,13 @@ using user.Models;
 
 namespace user.DTOs;
 
+// Публичный профиль другого пользователя — без email и телефона.
 public class DtoPublicUser
 {
+    // Пустой конструктор нужен для десериализации.
     public DtoPublicUser() { }
 
+    // Заполняет DTO из модели пользователя и посчитанных данных.
     public DtoPublicUser(User user, int friendsCount, bool isFriend)
     {
         Id = user.Id;

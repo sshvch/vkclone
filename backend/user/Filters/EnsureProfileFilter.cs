@@ -11,6 +11,8 @@ namespace user.Filters;
 /// </summary>
 public sealed class EnsureProfileFilter(UserService users) : IAsyncActionFilter
 {
+    // Достаём id из токена и при необходимости создаём профиль,
+    // затем передаём управление дальше по цепочке.
     public async Task OnActionExecutionAsync(
         ActionExecutingContext context,
         ActionExecutionDelegate next)
@@ -18,8 +20,10 @@ public sealed class EnsureProfileFilter(UserService users) : IAsyncActionFilter
         var principal = context.HttpContext.User;
         var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
+        // Без id в токене профиль создавать не из чего — просто идём дальше.
         if (!string.IsNullOrEmpty(userId))
         {
+            // Данные имени/фамилии берём из claim'ов токена.
             await users.EnsureProfileAsync(new UserProfileClaims(
                 userId,
                 principal.FindFirstValue(ClaimTypes.Name) ?? string.Empty,

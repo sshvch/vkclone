@@ -2,10 +2,13 @@ using user.Models;
 
 namespace user.DTOs;
 
+// Полный профиль пользователя для его владельца (включая email и телефон).
 public class DtoUser
 {
+    // Пустой конструктор нужен для десериализации.
     public DtoUser() { }
 
+    // Заполняет DTO из модели пользователя.
     public DtoUser(User user, int friendsCount)
     {
         Id = user.Id;

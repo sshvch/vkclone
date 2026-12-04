@@ -5,6 +5,8 @@ using user.Services;
 
 namespace user.Controllers;
 
+// HTTP-точка входа для работы с заявками в друзья:
+// отправка, список входящих, принятие, отклонение и отметка прочитанной.
 [ApiController]
 [Authorize]
 [Route("api/users/me/friend-requests")]
@@ -12,6 +14,7 @@ public class FriendRequestsController : ControllerBase
 {
     private readonly FriendRequestService _friendRequestService;
 
+    // Получаем сервис заявок через DI.
     public FriendRequestsController(FriendRequestService friendRequests)
     {
         _friendRequestService = friendRequests;
@@ -21,6 +24,7 @@ public class FriendRequestsController : ControllerBase
     [HttpPost("{userId}")]
     public async Task<IActionResult> Send(string userId)
     {
+        // Текущего пользователя берём из токена, а не из тела запроса.
         var request = await _friendRequestService.SendAsync(User.GetUserId(), userId);
         return Ok(request);
     }

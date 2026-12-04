@@ -3,6 +3,7 @@ using Shared.Errors;
 
 namespace Shared.Security;
 
+// Удобные расширения для чтения данных пользователя из ClaimsPrincipal.
 public static class ClaimsPrincipalExtensions
 {
     /// <summary>

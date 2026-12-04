@@ -5,6 +5,8 @@ using Shared.Security;
 
 namespace Content.Controllers;
 
+// HTTP-контроллер для работы с комментариями к постам.
+// Все методы требуют авторизации, id пользователя берётся из JWT-токена.
 [ApiController]
 [Authorize]
 [Route("api/comments")]
@@ -12,12 +14,14 @@ public class CommentController : ControllerBase
 {
     private readonly CommentService _commentService;
 
+    // Получаем сервис комментариев через DI.
     public CommentController(CommentService commentService)
     {
         _commentService = commentService;
     }
 
     // Добавить комментарий
+    // Создаёт комментарий от имени текущего пользователя.
     [HttpPost]
     public async Task<IActionResult> AddComment([FromBody] AddCommentRequest request)
     {
@@ -27,6 +31,7 @@ public class CommentController : ControllerBase
     }
 
     // Комментарии к посту
+    // Возвращает все комментарии указанного поста.
     [HttpGet("{postId}")]
     public async Task<IActionResult> GetComments(string postId)
     {
@@ -35,6 +40,7 @@ public class CommentController : ControllerBase
     }
 
     // Удалить комментарий
+    // Удаляет комментарий; сервис проверяет, что это автор комментария.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteComment(string id)
     {
@@ -43,6 +49,7 @@ public class CommentController : ControllerBase
     }
 }
 
+// Тело запроса на добавление комментария: к какому посту и какой текст.
 public class AddCommentRequest
 {
     public string PostId { get; set; } = string.Empty;

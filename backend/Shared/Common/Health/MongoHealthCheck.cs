@@ -10,6 +10,7 @@ namespace Shared.Health;
 /// </summary>
 public sealed class MongoHealthCheck(IMongoClient client) : IHealthCheck
 {
+    // Отправляет команду ping в admin-базу и сообщает результат проверки.
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)

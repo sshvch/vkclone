@@ -3,6 +3,7 @@ import './../pages/ProfilePage.css';
 import { resolveAvatarUrl } from '../api/client';
 import { getFullName, getInitials } from '../utils/user';
 
+// Заголовки страниц в верхней панели по идентификатору раздела.
 const TITLES = {
   profile: 'Моя страница',
   feed: 'Лента',
@@ -11,6 +12,7 @@ const TITLES = {
   chat: 'Сообщения',
 };
 
+// Пункты бокового меню; countKey указывает, какой счётчик показывать.
 const NAV_ITEMS = [
   { id: 'profile', label: 'Моя страница' },
   { id: 'feed', label: 'Лента' },
@@ -19,6 +21,7 @@ const NAV_ITEMS = [
   { id: 'chat', label: 'Сообщения' },
 ];
 
+// Общий каркас приложения: шапка с пользователем, боковое меню и контент.
 function Layout({
   user,
   activeView,
@@ -28,6 +31,7 @@ function Layout({
   unreadCount = 0,
   children,
 }) {
+  // Полное имя и счётчики нужны для шапки и пунктов меню.
   const fullName = getFullName(user);
 
   const counts = { friends: friendsCount, unread: unreadCount };
@@ -60,6 +64,7 @@ function Layout({
         <div className="layout-grid">
           <aside className="side-nav">
             {NAV_ITEMS.map((item) => {
+              // Счётчик показываем только у пунктов, где он предусмотрен.
               const count = item.countKey ? counts[item.countKey] : 0;
 
               return (

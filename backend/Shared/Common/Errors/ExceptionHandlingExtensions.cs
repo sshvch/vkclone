@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Shared.Errors;
 
+// Подключает глобальную обработку ошибок и единый формат ответов.
 public static class ExceptionHandlingExtensions
 {
     /// <summary>
@@ -14,6 +15,7 @@ public static class ExceptionHandlingExtensions
     public static IServiceCollection AddAppExceptionHandling(this IServiceCollection services)
     {
         services.AddExceptionHandler<AppExceptionHandler>();
+        // Дополняем ProblemDetails заголовком по статусу и путём запроса.
         services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = context =>
@@ -28,8 +30,10 @@ public static class ExceptionHandlingExtensions
 
         services.Configure<ApiBehaviorOptions>(options =>
         {
+            // Автоматические ошибки валидации модели тоже отдаём как ProblemDetails.
             options.InvalidModelStateResponseFactory = context =>
             {
+                // Собираем тексты всех ошибок модели и убираем повторы.
                 var errors = context.ModelState
                     .Where(entry => entry.Value?.Errors.Count > 0)
                     .SelectMany(entry => entry.Value!.Errors)
@@ -56,6 +60,7 @@ public static class ExceptionHandlingExtensions
         return services;
     }
 
+    // Включает middleware обработки исключений и статусных страниц.
     public static IApplicationBuilder UseAppExceptionHandling(this IApplicationBuilder app)
     {
         app.UseExceptionHandler();

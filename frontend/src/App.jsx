@@ -9,7 +9,9 @@ import Layout from './components/Layout';
 import { getErrorMessage, tokenStorage, UNAUTHORIZED_EVENT, usersApi } from './api/client';
 import './App.css';
 
+// Корневой компонент: решает, показать вход или основной интерфейс.
 function App() {
+  // Токен авторизации, при старте берём сохранённый.
   const [token, setToken] = useState(() => tokenStorage.get());
   const [user, setUser] = useState(null);
   const [view, setView] = useState('profile');
@@ -18,6 +20,7 @@ function App() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  // Сбрасывает сессию: очищает токен и данные пользователя.
   const handleLogout = useCallback(() => {
     tokenStorage.clear();
     setToken(null);
@@ -26,16 +29,19 @@ function App() {
     setUnreadCount(0);
   }, []);
 
+  // Ловит событие неавторизованного ответа и разлогинивает.
   useEffect(() => {
     window.addEventListener(UNAUTHORIZED_EVENT, handleLogout);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleLogout);
   }, [handleLogout]);
 
+  // Запрашивает профиль текущего пользователя с сервера.
   const fetchProfile = useCallback(async () => {
     const { data } = await usersApi.get('/users/profile');
     return data;
   }, []);
 
+  // Загружает профиль при старте, показывая индикатор загрузки.
   const loadProfile = useCallback(async () => {
     setIsLoading(true);
     setError('');
@@ -43,6 +49,7 @@ function App() {
     try {
       setUser(await fetchProfile());
     } catch (err) {
+      // Токен недействителен — выходим из аккаунта.
       if (err.response?.status === 401) {
         handleLogout();
       } else {
@@ -53,6 +60,7 @@ function App() {
     }
   }, [fetchProfile, handleLogout]);
 
+  // Обновляет профиль без общего индикатора загрузки.
   const refreshProfile = useCallback(async () => {
     setIsRefreshing(true);
 
@@ -65,6 +73,7 @@ function App() {
     }
   }, [fetchProfile, handleLogout]);
 
+  // Пересчитывает число непрочитанных заявок в друзья.
   const refreshUnread = useCallback(async () => {
     try {
       const { data } = await usersApi.get('/users/me/friend-requests');
@@ -74,6 +83,7 @@ function App() {
     }
   }, [handleLogout]);
 
+  // После появления токена подгружает профиль и счётчик заявок.
   useEffect(() => {
     if (token) {
       loadProfile();
@@ -81,21 +91,25 @@ function App() {
     }
   }, [token, loadProfile, refreshUnread]);
 
+  // Обновляет данные после действий с друзьями и заявками.
   const handleSocialChanged = useCallback(() => {
     refreshUnread();
     refreshProfile();
   }, [refreshUnread, refreshProfile]);
 
+  // Сохраняет токен после успешного входа.
   const handleAuthorized = (newToken) => {
     tokenStorage.save(newToken);
     setUser(null);
     setToken(newToken);
   };
 
+  // Без токена показываем экран входа.
   if (!token) {
     return <AuthPage onAuthorized={handleAuthorized} />;
   }
 
+  // Профиль не загрузился — показываем ошибку с повтором.
   if (error && !user) {
     return (
       <div className="centered-screen">
@@ -112,6 +126,7 @@ function App() {
     );
   }
 
+  // Пока профиль грузится — показываем экран загрузки.
   if (isLoading || !user) {
     return (
       <div className="centered-screen">

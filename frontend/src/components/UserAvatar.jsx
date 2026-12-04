@@ -1,6 +1,7 @@
 import { getFullName, getInitials } from '../utils/user';
 import { resolveAvatarUrl } from '../api/client';
 
+// Аватар пользователя: картинка или инициалы, если изображения нет.
 function UserAvatar({ user }) {
   return (
     <div className="user-avatar">

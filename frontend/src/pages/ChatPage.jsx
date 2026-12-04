@@ -5,12 +5,14 @@ import { formatTime, getFullName } from '../utils/user';
 import UserAvatar from '../components/UserAvatar';
 import './SocialPages.css';
 
+// Подписи для статуса соединения SignalR.
 const STATUS_LABELS = {
   connecting: 'подключаемся...',
   connected: 'на связи',
   disconnected: 'нет соединения',
 };
 
+// Экран чата: список друзей, переписка и обновления в реальном времени.
 function ChatPage({ currentUser, onUnauthorized }) {
   const [friends, setFriends] = useState([]);
   const [peer, setPeer] = useState(null);
@@ -21,14 +23,17 @@ function ChatPage({ currentUser, onUnauthorized }) {
   const [error, setError] = useState('');
   const [connectionState, setConnectionState] = useState('connecting');
 
+  // Ссылки на соединение, выбранного собеседника и контейнер сообщений.
   const connectionRef = useRef(null);
   const peerRef = useRef(null);
   const messagesRef = useRef(null);
 
+  // Держим ссылку на собеседника актуальной для обработчика SignalR.
   useEffect(() => {
     peerRef.current = peer;
   }, [peer]);
 
+  // Загружает друзей и выбирает первого собеседника.
   useEffect(() => {
     let cancelled = false;
 
@@ -41,6 +46,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
+        // Сессия истекла — разлогиниваем.
         if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить друзей'));
       })
@@ -53,7 +59,9 @@ function ChatPage({ currentUser, onUnauthorized }) {
     };
   }, [onUnauthorized]);
 
+  // Загружает переписку при выборе собеседника.
   useEffect(() => {
+    // Без собеседника просто чистим переписку.
     if (!peer) {
       setMessages([]);
       return undefined;
@@ -70,6 +78,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
       })
       .catch((err) => {
         if (cancelled) return;
+        // Сессия истекла — разлогиниваем.
         if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить переписку'));
       })
@@ -82,10 +91,12 @@ function ChatPage({ currentUser, onUnauthorized }) {
     };
   }, [peer, onUnauthorized]);
 
+  // Поднимает соединение SignalR и слушает входящие сообщения.
   useEffect(() => {
     let cancelled = false;
 
     const connection = new HubConnectionBuilder()
+      // Токен нужен, чтобы хаб узнал пользователя.
       .withUrl(CHAT_HUB_URL, { accessTokenFactory: () => tokenStorage.get() ?? '' })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
@@ -93,6 +104,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
 
     connection.on('ReceiveMessage', (message) => {
       const currentPeer = peerRef.current;
+      // Показываем только сообщения открытого диалога.
       const related =
         currentPeer &&
         (message.fromUserId === currentPeer.id || message.toUserId === currentPeer.id);
@@ -105,6 +117,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
     });
 
     connection.onreconnecting(() => setConnectionState('connecting'));
+    // После восстановления связи подтягиваем пропущенные сообщения.
     connection.onreconnected(async () => {
       setConnectionState('connected');
 
@@ -142,21 +155,25 @@ function ChatPage({ currentUser, onUnauthorized }) {
     return () => {
       cancelled = true;
       connectionRef.current = null;
+      // При уходе со страницы закрываем соединение.
       connection.stop();
     };
   }, []);
 
+  // Прокручивает переписку вниз при появлении новых сообщений.
   useEffect(() => {
     const element = messagesRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages]);
 
+  // Отправляет сообщение через SignalR.
   const sendMessage = async (event) => {
     event.preventDefault();
 
     const value = text.trim();
     const connection = connectionRef.current;
 
+    // Не отправляем пустое сообщение без собеседника и связи.
     if (!value || !peer || !connection || connectionState !== 'connected') return;
 
     setText('');
@@ -165,6 +182,7 @@ function ChatPage({ currentUser, onUnauthorized }) {
     try {
       await connection.invoke('SendMessage', peer.id, value);
     } catch (err) {
+      // Возвращаем текст в поле, если отправить не удалось.
       setText(value);
       setError(getErrorMessage(err, 'Не удалось отправить сообщение'));
     }

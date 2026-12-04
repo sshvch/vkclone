@@ -7,9 +7,11 @@ import PublicProfileModal from '../components/PublicProfileModal';
 import UserAvatar from '../components/UserAvatar';
 import './FeedPage.css';
 
+// Сколько постов на странице и пустая форма нового поста.
 const PAGE_SIZE = 10;
 const EMPTY_FORM = { text: '', imageUrl: '' };
 
+// Страница ленты: посты, лайки, комментарии и пагинация.
 function FeedPage({ currentUser, onUnauthorized }) {
   const [posts, setPosts] = useState([]);
   const [authors, setAuthors] = useState({});
@@ -24,6 +26,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
   const [openComments, setOpenComments] = useState({});
   const [selectedUserId, setSelectedUserId] = useState(null);
 
+  // Загружает посты нужной страницы и данные их авторов.
   const loadFeed = useCallback(
     async (targetPage) => {
       setLoading(true);
@@ -37,8 +40,10 @@ function FeedPage({ currentUser, onUnauthorized }) {
         setPosts(data.items);
         setTotal(data.total);
         setPage(data.page);
+        // Подтягиваем авторов пачкой, чтобы не запрашивать каждого отдельно.
         setAuthors(await fetchAuthors(data.items.map((post) => post.authorId), currentUser));
       } catch (err) {
+        // Сессия истекла — разлогиниваем.
         if (err.response?.status === 401) onUnauthorized?.();
         setError(getErrorMessage(err, 'Не удалось загрузить ленту'));
       } finally {
@@ -48,10 +53,12 @@ function FeedPage({ currentUser, onUnauthorized }) {
     [currentUser, onUnauthorized],
   );
 
+  // При открытии ленты загружаем первую страницу.
   useEffect(() => {
     loadFeed(1);
   }, [loadFeed]);
 
+  // Публикует новый пост и перезагружает ленту.
   const publish = async (event) => {
     event.preventDefault();
 
@@ -76,10 +83,12 @@ function FeedPage({ currentUser, onUnauthorized }) {
     }
   };
 
+  // Открывает и закрывает блок комментариев у поста.
   const toggleComments = (postId) => {
     setOpenComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
+  // Ставит или убирает лайк в зависимости от текущего состояния.
   const toggleLike = async (post) => {
     const liked = Boolean(post.likes?.includes(currentUser.id));
 
@@ -93,6 +102,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
 
       setPosts((prev) => prev.map((item) => (item.id === post.id ? data : item)));
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, liked ? 'Не удалось убрать лайк' : 'Не удалось поставить лайк'));
     } finally {
@@ -100,6 +110,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
     }
   };
 
+  // Удаляет свой пост после подтверждения.
   const deletePost = async (post) => {
     if (!window.confirm('Удалить пост?')) return;
 
@@ -111,6 +122,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
       setPosts((prev) => prev.filter((item) => item.id !== post.id));
       setTotal((prev) => Math.max(0, prev - 1));
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось удалить пост'));
     } finally {
@@ -118,6 +130,7 @@ function FeedPage({ currentUser, onUnauthorized }) {
     }
   };
 
+  // Общее число страниц для пагинации.
   const pagesCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (

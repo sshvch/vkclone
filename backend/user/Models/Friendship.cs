@@ -3,21 +3,26 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace user.Models;
 
+// Запись о связи двух пользователей: заявка, дружба или отказ.
 public class Friendship
 {
     [BsonId]
     [BsonRepresentation(BsonType.ObjectId)]
     public string Id { get; set; } = ObjectId.GenerateNewId().ToString();
 
+    // Пара участников хранится в отсортированном порядке (см. OrderPair),
+    // чтобы одна и та же связь не дублировалась.
     [BsonElement("user_a")]
     public string UserA { get; set; } = string.Empty;
 
     [BsonElement("user_b")]
     public string UserB { get; set; } = string.Empty;
 
+    // Текущее состояние связи: pending / accepted / declined.
     [BsonElement("status")]
     public string Status { get; set; } = FriendshipStatus.Pending;
 
+    // Кто именно отправил заявку — нужен, чтобы отличить входящую от исходящей.
     [BsonElement("requested_by")]
     public string RequestedBy { get; set; } = string.Empty;
 
@@ -38,6 +43,7 @@ public class Friendship
             : (secondUserId, firstUserId);
 }
 
+// Допустимые состояния связи в друзьях.
 public static class FriendshipStatus
 {
     public const string Pending = "pending";

@@ -4,12 +4,14 @@ import { formatDateTime, getFullName } from '../utils/user';
 import UserAvatar from '../components/UserAvatar';
 import './SocialPages.css';
 
+// Страница заявок в друзья: принять, отклонить или отметить просмотренной.
 function NotificationsPage({ onChanged, onUnauthorized }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionId, setActionId] = useState(null);
 
+  // Загружает входящие заявки в друзья.
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -18,6 +20,7 @@ function NotificationsPage({ onChanged, onUnauthorized }) {
       const { data } = await usersApi.get('/users/me/friend-requests');
       setItems(data);
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) onUnauthorized?.();
       setError(getErrorMessage(err, 'Не удалось загрузить заявки'));
     } finally {
@@ -25,10 +28,12 @@ function NotificationsPage({ onChanged, onUnauthorized }) {
     }
   }, [onUnauthorized]);
 
+  // Загружаем заявки при открытии страницы.
   useEffect(() => {
     load();
   }, [load]);
 
+  // Обрабатывает действие с заявкой и обновляет список.
   const handleAction = async (id, action) => {
     setActionId(id);
     setError('');
@@ -37,6 +42,7 @@ function NotificationsPage({ onChanged, onUnauthorized }) {
       await usersApi.post(`/users/me/friend-requests/${id}/${action}`);
 
       if (action === 'read') {
+        // Прочитанную заявку оставляем в списке, остальные убираем.
         setItems((prev) => prev.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
       } else {
         setItems((prev) => prev.filter((item) => item.id !== id));

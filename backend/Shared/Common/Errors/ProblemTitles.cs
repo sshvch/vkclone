@@ -1,7 +1,9 @@
 namespace Shared.Errors;
 
+// Подбирает человекочитаемый заголовок для HTTP-статуса.
 internal static class ProblemTitles
 {
+    // Возвращает заголовок по коду статуса, для неизвестных — общий текст.
     public static string For(int statusCode) => statusCode switch
     {
         400 => "Ошибка запроса",

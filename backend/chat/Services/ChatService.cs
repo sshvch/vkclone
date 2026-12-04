@@ -5,17 +5,21 @@ using Shared.Errors;
 
 namespace Chat.Services;
 
+// Бизнес-логика чата: проверка сообщения и работа с историей переписки.
 public class ChatService
 {
+    // Максимальная длина сообщения.
     private const int MaxMessageLength = 2000;
 
     private readonly MessageRepository _messageRepository;
 
+    // Получаем репозиторий сообщений через DI.
     public ChatService(MessageRepository messages)
     {
         _messageRepository = messages;
     }
 
+    // Отправляет сообщение после проверки текста и получателя.
     public async Task<DtoMessage> SendAsync(string fromUserId, string toUserId, string text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -24,6 +28,7 @@ public class ChatService
         if (text.Length > MaxMessageLength)
             throw new ValidationException($"Сообщение длиннее {MaxMessageLength} символов");
 
+        // Не даём писать самому себе.
         if (fromUserId == toUserId)
             throw new ValidationException("Нельзя писать самому себе");
 
@@ -39,6 +44,7 @@ public class ChatService
         return new DtoMessage(message);
     }
 
+    // Возвращает историю переписки с собеседником в виде DTO.
     public async Task<List<DtoMessage>> GetHistoryAsync(string userId, string peerId, int limit = 100)
     {
         var messages = await _messageRepository.GetConversationAsync(userId, peerId, limit);

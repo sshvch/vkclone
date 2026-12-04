@@ -1,5 +1,6 @@
 namespace user.DTOs;
 
+// Данные, которые пользователь присылает при редактировании профиля.
 public class DtoUpdateProfile
 {
     public string FirstName { get; set; } = string.Empty;

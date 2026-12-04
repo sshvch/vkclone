@@ -3,6 +3,7 @@ import { getErrorMessage, resolveAvatarUrl, usersApi } from '../api/client';
 import { formatDate, getFullName, getInitials, pluralize } from '../utils/user';
 import './ProfilePage.css';
 
+// Строка с подписью и значением в блоке информации.
 function InfoRow({ label, value }) {
   return (
     <div className="info-row">
@@ -12,17 +13,20 @@ function InfoRow({ label, value }) {
   );
 }
 
+// Страница профиля: просмотр данных, редактирование и аватар.
 function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
   const fullName = getFullName(user);
   const registeredAt = formatDate(user.createdAt);
   const friendsCount = user.friendsCount ?? 0;
 
   const [editing, setEditing] = useState(false);
+  // null — режим просмотра, объект — черновик формы редактирования.
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
+  // Заполняет форму текущими данными и включает редактирование.
   const startEdit = () => {
     setForm({
       firstName: user.firstName || '',
@@ -35,11 +39,13 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
     setEditing(true);
   };
 
+  // Выходит из режима редактирования без сохранения.
   const cancelEdit = () => {
     setEditing(false);
     setError('');
   };
 
+  // Сохраняет профиль и обновляет данные с сервера.
   const save = async (event) => {
     event.preventDefault();
 
@@ -51,6 +57,7 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       setEditing(false);
       await onRefresh?.();
     } catch (err) {
+      // Сессия истекла — разлогиниваем и не показываем ошибку формы.
       if (err.response?.status === 401) {
         onUnauthorized?.();
         return;
@@ -62,6 +69,7 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
     }
   };
 
+  // Загружает выбранный файл как новый аватар.
   const uploadAvatar = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -76,6 +84,7 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       await usersApi.post('/users/profile/avatar', data);
       await onRefresh?.();
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) {
         onUnauthorized?.();
         return;
@@ -84,10 +93,12 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       setError(getErrorMessage(err, 'Не удалось загрузить аватар'));
     } finally {
       setUploading(false);
+      // Сбрасываем input, чтобы можно было выбрать тот же файл снова.
       event.target.value = '';
     }
   };
 
+  // Удаляет текущий аватар.
   const removeAvatar = async () => {
     setUploading(true);
     setError('');
@@ -96,6 +107,7 @@ function ProfilePage({ user, onRefresh, onUnauthorized, refreshing = false }) {
       await usersApi.delete('/users/profile/avatar');
       await onRefresh?.();
     } catch (err) {
+      // Сессия истекла — разлогиниваем.
       if (err.response?.status === 401) {
         onUnauthorized?.();
         return;
