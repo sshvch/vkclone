@@ -5,6 +5,9 @@ using user.Repositories;
 
 namespace user.Services;
 
+/// <summary>
+/// Профили пользователей и социальные связи: друзья, заявки, аватарки.
+/// </summary>
 public class UserService
 {
     private const int MaxNameLength = 50;
@@ -19,21 +22,25 @@ public class UserService
 
     public UserService(
         UserRepository userRepository,
-        FriendshipRepository friendships,
-        IWebHostEnvironment env)
+        FriendshipRepository friendshipRepository,
+        IWebHostEnvironment environment)
     {
         _userRepository = userRepository;
-        _friendshipRepository = friendships;
-        _environment = env;
+        _friendshipRepository = friendshipRepository;
+        _environment = environment;
     }
 
+    /// <summary>
+    /// Создаёт профиль текущего пользователя, если его ещё нет.
+    /// Вызывается фильтром EnsureProfileFilter до выполнения любого экшена.
+    /// </summary>
     public async Task<DtoUser> EnsureProfileAsync(UserProfileClaims claims)
     {
         var user = await _userRepository.FindUserById(claims.Id);
 
         if (user is null)
         {
-            user = new User
+            var newUser = new User
             {
                 Id = claims.Id,
                 Email = claims.Email,
@@ -42,74 +49,70 @@ public class UserService
                 CreatedAt = DateTime.UtcNow
             };
 
-            await _userRepository.CreateIfNotExistsAsync(user);
+            await _userRepository.CreateIfNotExistsAsync(newUser);
+
+            // Параллельный запрос мог создать профиль раньше нас,
+            // поэтому перечитываем актуальную запись.
             user = await _userRepository.FindUserById(claims.Id);
         }
 
         if (user is null)
             throw new NotFoundException("Пользователь не найден");
 
-        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(claims.Id);
-        return new DtoUser(user, friendsCount);
+        return await ToDtoUserAsync(user);
     }
 
+    /// <summary>
+    /// Возвращает профиль пользователя вместе с количеством друзей.
+    /// </summary>
     public async Task<DtoUser> GetProfileAsync(string userId)
     {
         var user = await _userRepository.FindUserById(userId)
             ?? throw new NotFoundException("Пользователь не найден");
 
-        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
-        return new DtoUser(user, friendsCount);
+        return await ToDtoUserAsync(user);
     }
 
+    /// <summary>
+    /// Страница пользователей для вкладки «Все пользователи»:
+    /// поиск, пагинация и признаки дружбы для кнопок на карточках.
+    /// </summary>
     public async Task<(List<DtoUserListItem> Items, long Total)> GetUsersAsync(
         string currentUserId,
         int page,
         int pageSize,
         string? search)
     {
+        // Одна страница пользователей.
         var users = await _userRepository.GetUsersAsync(currentUserId, page, pageSize, search);
+
+        // Общее количество нужно фронту для «Страница X из Y».
         var total = await _userRepository.CountUsersAsync(currentUserId, search);
 
-        var friendIds = (await _friendshipRepository.GetFriendIdsAsync(currentUserId)).ToHashSet();
-        var outgoingIds = (await _friendshipRepository.GetOutgoingPendingIdsAsync(currentUserId))
-            .ToHashSet();
-        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(users.Select(u => u.Id));
-
-        var items = users
-            .Select(u => new DtoUserListItem(
-                u,
-                counts.GetValueOrDefault(u.Id),
-                friendIds.Contains(u.Id),
-                outgoingIds.Contains(u.Id)))
-            .ToList();
-
+        var items = await BuildUserListItemsAsync(currentUserId, users);
         return (items, total);
     }
 
+    /// <summary>
+    /// Пользователи по конкретным id. Нужен ленте и комментариям,
+    /// чтобы не делать отдельный запрос на каждого автора (N+1).
+    /// </summary>
     public async Task<List<DtoUserListItem>> GetByIdsAsync(
         string currentUserId,
         IReadOnlyCollection<string> ids)
     {
         var users = await _userRepository.FindByIdsAsync(ids);
-
-        var friendIds = (await _friendshipRepository.GetFriendIdsAsync(currentUserId)).ToHashSet();
-        var outgoingIds = (await _friendshipRepository.GetOutgoingPendingIdsAsync(currentUserId))
-            .ToHashSet();
-        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(users.Select(u => u.Id));
-
-        return users
-            .Select(u => new DtoUserListItem(
-                u,
-                counts.GetValueOrDefault(u.Id),
-                friendIds.Contains(u.Id),
-                outgoingIds.Contains(u.Id)))
-            .ToList();
+        return await BuildUserListItemsAsync(currentUserId, users);
     }
 
+    /// <summary>
+    /// Список друзей пользователя, отсортированный по имени.
+    /// </summary>
     public async Task<List<DtoUserListItem>> GetFriendsAsync(string userId)
     {
         var friendIds = await _friendshipRepository.GetFriendIdsAsync(userId);
+        if (friendIds.Count == 0) return new List<DtoUserListItem>();
+
         var friends = await _userRepository.FindByIdsAsync(friendIds);
         var counts = await _friendshipRepository.CountAcceptedForUsersAsync(friends.Select(f => f.Id));
 
@@ -119,11 +122,14 @@ public class UserService
             .Select(f => new DtoUserListItem(
                 f,
                 counts.GetValueOrDefault(f.Id),
-                isFriend: true,
+                isFriend: true,          // это и есть список друзей
                 hasOutgoingRequest: false))
             .ToList();
     }
 
+    /// <summary>
+    /// Публичный профиль другого пользователя: без email и телефона.
+    /// </summary>
     public async Task<DtoPublicUser> GetPublicUserAsync(string currentUserId, string targetUserId)
     {
         var target = await _userRepository.FindUserById(targetUserId)
@@ -136,9 +142,15 @@ public class UserService
         return new DtoPublicUser(target, friendsCount, isFriend);
     }
 
+    /// <summary>
+    /// Удаляет дружбу между текущим пользователем и указанным.
+    /// </summary>
     public Task RemoveFriendAsync(string userId, string friendId)
         => _friendshipRepository.DeleteBetweenAsync(userId, friendId);
 
+    /// <summary>
+    /// Обновляет редактируемые поля профиля после валидации.
+    /// </summary>
     public async Task<DtoUser> UpdateProfileAsync(string userId, DtoUpdateProfile request)
     {
         var firstName = request.FirstName.Trim();
@@ -163,11 +175,12 @@ public class UserService
         user.Status = Clean(request.Status);
 
         await _userRepository.UpdateAsync(user);
-
-        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
-        return new DtoUser(user, friendsCount);
+        return await ToDtoUserAsync(user);
     }
 
+    /// <summary>
+    /// Сохраняет аватар в wwwroot/avatars и обновляет ссылку в профиле.
+    /// </summary>
     public async Task<DtoUser> UpdateAvatarAsync(string userId, IFormFile file)
     {
         if (file is null || file.Length == 0)
@@ -185,8 +198,11 @@ public class UserService
 
         var folder = AvatarFolder();
         Directory.CreateDirectory(folder);
+
+        // Старые файлы удаляем, чтобы не копились аватарки с разными расширениями.
         DeleteAvatarFiles(folder, userId);
 
+        // Имя файла фиксировано по id пользователя.
         var fileName = userId + extension;
 
         using (var stream = File.Create(Path.Combine(folder, fileName)))
@@ -197,10 +213,12 @@ public class UserService
         user.AvatarUrl = "/avatars/" + fileName;
         await _userRepository.UpdateAsync(user);
 
-        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
-        return new DtoUser(user, friendsCount);
+        return await ToDtoUserAsync(user);
     }
 
+    /// <summary>
+    /// Удаляет файл аватара и очищает ссылку в профиле.
+    /// </summary>
     public async Task<DtoUser> DeleteAvatarAsync(string userId)
     {
         var user = await _userRepository.FindUserById(userId)
@@ -212,22 +230,70 @@ public class UserService
         user.AvatarUrl = null;
         await _userRepository.UpdateAsync(user);
 
-        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(userId);
+        return await ToDtoUserAsync(user);
+    }
+
+    /// <summary>
+    /// Собирает DTO для списка пользователей: количество друзей
+    /// и признаки «друг» / «заявка отправлена».
+    /// </summary>
+    private async Task<List<DtoUserListItem>> BuildUserListItemsAsync(
+        string currentUserId,
+        IEnumerable<User> users)
+    {
+        var userList = users.ToList();
+        if (userList.Count == 0) return new List<DtoUserListItem>();
+
+        // id друзей и тех, кому отправлена заявка, — для кнопок на карточке.
+        var friendIds = (await _friendshipRepository.GetFriendIdsAsync(currentUserId)).ToHashSet();
+        var outgoingIds = (await _friendshipRepository.GetOutgoingPendingIdsAsync(currentUserId))
+            .ToHashSet();
+
+        // Считаем друзей только для пользователей текущей страницы.
+        var counts = await _friendshipRepository.CountAcceptedForUsersAsync(
+            userList.Select(u => u.Id));
+
+        return userList
+            .Select(u => new DtoUserListItem(
+                u,
+                counts.GetValueOrDefault(u.Id),
+                friendIds.Contains(u.Id),
+                outgoingIds.Contains(u.Id)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Добавляет к профилю количество друзей.
+    /// </summary>
+    private async Task<DtoUser> ToDtoUserAsync(User user)
+    {
+        var friendsCount = (int)await _friendshipRepository.CountAcceptedAsync(user.Id);
         return new DtoUser(user, friendsCount);
     }
 
+    /// <summary>
+    /// Папка с аватарами: wwwroot/avatars.
+    /// </summary>
     private string AvatarFolder()
     {
-        var webRoot = _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+        var webRoot = _environment.WebRootPath
+            ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+
         return Path.Combine(webRoot, "avatars");
     }
 
+    /// <summary>
+    /// Удаляет все файлы пользователя независимо от расширения.
+    /// </summary>
     private static void DeleteAvatarFiles(string folder, string userId)
     {
         foreach (var path in Directory.GetFiles(folder, userId + ".*"))
             File.Delete(path);
     }
 
+    /// <summary>
+    /// Обрезает пробелы; пустую строку превращает в null.
+    /// </summary>
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
