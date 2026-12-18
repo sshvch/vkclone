@@ -89,3 +89,6 @@ envVarGroups:
         sync: false
       - key: Cors__AllowedOrigins__0
         value: https://vkclone-sshvch-web.onrender.com
+      # Origin Android-приложения Capacitor (WebView на https://localhost).
+      - key: Cors__AllowedOrigins__1
+        value: https://localhost

@@ -22,3 +22,6 @@ backend/user/wwwroot/avatars/*
 
 # macOS
 .DS_Store
+
+# Собранные APK
+*.apk
