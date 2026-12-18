@@ -8,6 +8,7 @@ using Shared.Errors;
 using Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.UseConfiguredPort();
 
 // Структурированные логи Serilog.
 builder.Host.UseAppSerilog();

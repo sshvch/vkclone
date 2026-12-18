@@ -10,6 +10,7 @@ using user.Services;
 // Точка входа user-сервиса: регистрация зависимостей,
 // настройка middleware и запуск приложения.
 var builder = WebApplication.CreateBuilder(args);
+builder.UseConfiguredPort();
 
 // Логирование через общий Serilog.
 builder.Host.UseAppSerilog();

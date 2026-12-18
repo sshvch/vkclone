@@ -1,0 +1,91 @@
+# Деплой на Render: 4 backend-сервиса в Docker + статический фронтенд.
+# MongoDB подключается отдельно через MongoDB Atlas (переменная MongoDB__ConnectionString).
+
+services:
+  - type: web
+    name: vkclone-sshvch-auth
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/auth/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: vkclone-shared
+      - key: MongoDB__DatabaseName
+        value: auth_db
+
+  - type: web
+    name: vkclone-sshvch-user
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/user/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: vkclone-shared
+      - key: MongoDB__DatabaseName
+        value: user_db
+
+  - type: web
+    name: vkclone-sshvch-content
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/content/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: vkclone-shared
+      - key: MongoDB__DatabaseName
+        value: content_db
+
+  - type: web
+    name: vkclone-sshvch-chat
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/chat/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: vkclone-shared
+      - key: MongoDB__DatabaseName
+        value: chat_db
+
+  - type: web
+    name: vkclone-sshvch-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://vkclone-sshvch-auth.onrender.com/api
+      - key: VITE_USERS_API_URL
+        value: https://vkclone-sshvch-user.onrender.com/api
+      - key: VITE_CHAT_API_URL
+        value: https://vkclone-sshvch-chat.onrender.com/api
+      - key: VITE_CHAT_HUB_URL
+        value: https://vkclone-sshvch-chat.onrender.com/hubs/chat
+      - key: VITE_CONTENT_API_URL
+        value: https://vkclone-sshvch-content.onrender.com/api
+    routes:
+      # SPA: любой путь отдаёт index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+envVarGroups:
+  - name: vkclone-shared
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Jwt__Key
+        generateValue: true
+      - key: Jwt__Issuer
+        value: MyAuthService
+      - key: Jwt__Audience
+        value: MyVkClone
+      # Строку подключения MongoDB Atlas нужно вставить при создании Blueprint.
+      - key: MongoDB__ConnectionString
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        value: https://vkclone-sshvch-web.onrender.com

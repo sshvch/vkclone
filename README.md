@@ -241,6 +241,11 @@ infra/              compose только с MongoDB для локальной р
 docker-compose.yml  весь проект одной командой
 ```
 
+## Деплой
+
+На Render: конфигурация в `render.yaml`, пошаговая инструкция —
+в `DEPLOY_RENDER.md`.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) собирает backend-решение и
