@@ -4,7 +4,7 @@ using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Configuration;
 
-namespace Auth;
+namespace auth.Services;
 
 // Выпускает JWT-токены для вошедших пользователей.
 public class ServiceToken

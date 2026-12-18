@@ -230,9 +230,8 @@ npm run dev
 ```text
 backend/
   Shared/
-    Auth/           выдача JWT
     Common/         ошибки, расширения, health checks, настройки Mongo
-  auth/             аккаунты и логин
+  auth/             аккаунты, логин, выдача JWT
   user/             профили, друзья, заявки
   content/          посты, комментарии, лайки
   chat/             сообщения и SignalR

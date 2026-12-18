@@ -2,7 +2,6 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY backend/Shared/Common/Common.csproj backend/Shared/Common/
-COPY backend/Shared/Auth/Auth.csproj backend/Shared/Auth/
 COPY backend/auth/auth-service.csproj backend/auth/
 RUN dotnet restore backend/auth/auth-service.csproj
 

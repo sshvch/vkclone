@@ -1,7 +1,6 @@
 using auth.Models;
 using auth.Repositories;
 using auth.Services;
-using Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Shared.Configuration;

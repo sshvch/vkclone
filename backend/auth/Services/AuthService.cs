@@ -1,7 +1,6 @@
 using auth.DTOs.Auth;
 using auth.Models;
 using auth.Repositories;
-using Auth;
 using Microsoft.AspNetCore.Identity;
 using Shared.Errors;
 
